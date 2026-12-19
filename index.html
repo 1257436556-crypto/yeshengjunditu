@@ -1,0 +1,3292 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>京郊寻菌识草 · 北京野生菌与野菜自然观察地图（含图鉴）</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            forest: {
+              50: '#EEF5F0',
+              100: '#D8E9DF',
+              200: '#B2D3C0',
+              500: '#2D6A4F',
+              600: '#23563F',
+              700: '#1B4332',
+              800: '#133024',
+              900: '#0C2018'
+            },
+            ivory: {
+              50: '#FDFCF8',
+              100: '#F7F5EE',
+              200: '#EBE7DB'
+            },
+            slateink: {
+              700: '#3D4843',
+              800: '#252E2A',
+              900: '#181F1C'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --glass-bg: rgba(253, 252, 248, 0.88);
+      --glass-border: rgba(27, 67, 50, 0.14);
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #EBE7DB;
+      color: #181F1C;
+      font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    #mapContainer {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      z-index: 1;
+      background:
+        radial-gradient(circle at 25% 20%, rgba(45, 106, 79, 0.14), transparent 45%),
+        radial-gradient(circle at 80% 70%, rgba(217, 119, 6, 0.08), transparent 45%),
+        #E6E4DA;
+    }
+    .glass-panel {
+      background: var(--glass-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 8px 28px rgba(18, 38, 28, 0.12);
+    }
+    .glass-dark {
+      background: rgba(24, 34, 29, 0.90);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(27, 67, 50, 0.24);
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(27, 67, 50, 0.42);
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .picking-cursor #mapContainer {
+      cursor: crosshair !important;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-up {
+      animation: fadeSlideUp 0.22s ease-out forwards;
+    }
+    @keyframes pulseRing {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.45); }
+      50% { box-shadow: 0 0 0 6px rgba(220, 38, 38, 0); }
+    }
+    .sos-pulse {
+      animation: pulseRing 2.4s infinite;
+    }
+  </style>
+  <script>
+    // 记录腾讯地图脚本加载失败状态，供兜底 UI 检测
+    window.__tmapScriptError = false;
+    function handleTMapScriptError() {
+      window.__tmapScriptError = true;
+    }
+  </script>
+  <!-- 腾讯地图 JavaScript API GL 版 -->
+  <script
+    src="https://map.qq.com/api/gljs?v=1.exp&key=DFIBZ-MQWLJ-EHWFF-XDZVG-ZR5RS-ZDBG5"
+    onerror="handleTMapScriptError()"
+  ></script>
+</head>
+<body class="select-none">
+  <!-- 全屏腾讯地图容器 -->
+  <div id="mapContainer" aria-label="北京野生菌与野菜自然观察交互地图"></div>
+
+  <!-- 地图加载失败 / 鉴权受限兜底提示层 -->
+  <div id="mapFallbackOverlay" class="hidden fixed inset-0 z-10 flex items-center justify-center p-4 pointer-events-none">
+    <div class="glass-panel pointer-events-auto max-w-lg w-full rounded-2xl p-6 text-slateink-900 border-amber-500/40 shadow-2xl animate-fade-up">
+      <div class="flex items-start gap-3">
+        <div class="w-11 h-11 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/>
+          </svg>
+        </div>
+        <div class="flex-1 min-w-0">
+          <h2 class="text-base font-bold text-slateink-900">腾讯地图底图暂未加载成功</h2>
+          <p id="mapFallbackReason" class="mt-1 text-xs text-slateink-700 leading-relaxed">
+            可能原因：当前处于离线环境、直接通过本地 file:// 协议打开，或腾讯地图 Key 域名白名单受限。
+          </p>
+        </div>
+      </div>
+      <div class="mt-4 rounded-xl bg-ivory-100 border border-forest-500/15 p-3.5 text-xs text-slateink-800 space-y-1.5 select-text">
+        <p class="font-semibold text-forest-700">建议排查步骤：</p>
+        <p>1. 在当前目录启动本地 HTTP 服务运行（避免 file:// 鉴权受限）：</p>
+        <code class="block bg-slateink-900 text-emerald-300 px-3 py-1.5 rounded-lg font-mono text-[11px] overflow-x-auto">python3 -m http.server 8000</code>
+        <p>2. 浏览器访问 <span class="font-mono font-semibold text-forest-700">http://localhost:8000</span>，并在腾讯位置服务控制台检查该 Key 的域名白名单（WebServiceAPI / JS API GL 授权）。</p>
+      </div>
+      <p class="mt-3 text-xs text-forest-700 font-medium">
+        提示：点位列表浏览、北京自然图鉴、进山/公园须知、点位上报与中毒急救功能均可独立正常使用。
+      </p>
+      <div class="mt-4 flex flex-wrap gap-2">
+        <button onclick="openSpotListDrawer()" class="px-3.5 py-2 rounded-xl bg-forest-600 hover:bg-forest-700 text-white text-xs font-semibold transition">
+          浏览全部点位列表
+        </button>
+        <button onclick="openGuideDrawer()" class="px-3.5 py-2 rounded-xl bg-ivory-100 hover:bg-forest-50 text-forest-700 border border-forest-500/25 text-xs font-semibold transition">
+          打开北京自然图鉴
+        </button>
+        <button onclick="openSafetyModal()" class="px-3.5 py-2 rounded-xl bg-ivory-100 hover:bg-forest-50 text-forest-700 border border-forest-500/25 text-xs font-semibold transition">
+          进山/公园须知
+        </button>
+        <button onclick="retryMapInit()" class="px-3 py-2 rounded-xl bg-white hover:bg-ivory-100 text-slateink-700 border border-slateink-700/20 text-xs font-medium transition">
+          重试加载地图
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 顶部悬浮导航与筛选区 -->
+  <header class="fixed top-3 left-3 right-3 z-20 pointer-events-none flex flex-col gap-2">
+    <!-- 主导航条 -->
+    <div class="glass-panel pointer-events-auto rounded-2xl px-3 py-2.5 flex flex-wrap items-center gap-2 lg:gap-2.5">
+      <!-- 品牌标识 -->
+      <div class="flex items-center gap-2 pr-1 mr-auto sm:mr-0">
+        <div class="w-9 h-9 rounded-xl bg-forest-700 text-ivory-50 flex items-center justify-center shadow-sm shrink-0">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none">
+            <path d="M4 13C4 7.8 7.6 4.5 12 4.5C16.4 4.5 20 7.8 20 13H4Z" fill="#D8E9DF"/>
+            <path d="M9.5 13H14.5V18.5C14.5 19.6 13.6 20.5 12.5 20.5H11.5C10.4 20.5 9.5 19.6 9.5 18.5V13Z" fill="#F7F5EE"/>
+            <circle cx="9.2" cy="9.2" r="1.1" fill="#1B4332"/>
+            <circle cx="14.5" cy="8.2" r="0.9" fill="#1B4332"/>
+            <path d="M16.5 17.5C18.8 17.5 20.5 15.8 20.5 13.5C18.2 13.5 16.5 15.2 16.5 17.5Z" fill="#74C69D"/>
+          </svg>
+        </div>
+        <div class="leading-tight">
+          <div class="text-sm font-bold text-forest-800 tracking-tight">京郊寻菌识草</div>
+          <div class="text-[10px] text-slateink-700 hidden sm:block">北京野生菌与野菜自然观察地图</div>
+        </div>
+      </div>
+
+      <!-- 大类切换器：全部 / 野生菌 / 野菜 -->
+      <div id="categoryTabs" class="flex items-center bg-ivory-200/80 p-1 rounded-xl border border-forest-500/10 text-xs font-semibold">
+        <button data-cat="all" onclick="setCategory('all')" class="cat-tab px-2.5 py-1.5 rounded-lg transition bg-forest-700 text-white shadow-sm">
+          全部 <span id="countAll" class="opacity-85 ml-0.5 tabular-nums">14</span>
+        </button>
+        <button data-cat="mushroom" onclick="setCategory('mushroom')" class="cat-tab px-2.5 py-1.5 rounded-lg transition text-slateink-700 hover:text-forest-800">
+          野生菌 <span id="countMushroom" class="opacity-75 ml-0.5 tabular-nums">12</span>
+        </button>
+        <button data-cat="plant" onclick="setCategory('plant')" class="cat-tab px-2.5 py-1.5 rounded-lg transition text-slateink-700 hover:text-forest-800">
+          野菜 <span id="countPlant" class="opacity-75 ml-0.5 tabular-nums">2</span>
+        </button>
+      </div>
+
+      <!-- 区县快速切换 -->
+      <div class="relative flex items-center">
+        <svg class="w-3.5 h-3.5 text-forest-600 absolute left-2.5 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z"/>
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z"/>
+        </svg>
+        <select id="districtSelect" onchange="onDistrictChange(this.value)" aria-label="区县快速切换"
+          class="pl-7 pr-6 py-1.5 rounded-xl bg-white/90 border border-forest-500/20 text-xs font-medium text-slateink-900 focus:outline-none focus:ring-2 focus:ring-forest-500/40 cursor-pointer">
+          <option value="all">全北京（9区）</option>
+          <option value="怀柔区">怀柔区</option>
+          <option value="密云区">密云区</option>
+          <option value="延庆区">延庆区</option>
+          <option value="门头沟区">门头沟区</option>
+          <option value="房山区">房山区</option>
+          <option value="昌平区">昌平区</option>
+          <option value="平谷区">平谷区</option>
+          <option value="海淀区">海淀区</option>
+          <option value="朝阳区">朝阳区</option>
+        </select>
+      </div>
+
+      <!-- 实时关键词搜索框 -->
+      <div class="relative flex-1 min-w-[165px] max-w-xs">
+        <svg class="w-3.5 h-3.5 text-slateink-700/70 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/>
+        </svg>
+        <input id="searchInput" type="text" oninput="onSearchInput(this.value)"
+          placeholder="搜物种/村镇/生境，如渤海镇、奥森、苏家坨"
+          class="w-full pl-8 pr-7 py-1.5 rounded-xl bg-white/90 border border-forest-500/20 text-xs text-slateink-900 placeholder:text-slateink-700/55 focus:outline-none focus:ring-2 focus:ring-forest-500/40 select-text" />
+        <button id="clearSearchBtn" onclick="clearSearch()" class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slateink-700/60 hover:text-slateink-900 p-0.5" title="清空搜索">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- 右侧功能入口按钮组 -->
+      <div class="flex items-center gap-1.5 ml-auto">
+        <button onclick="toggleFilterBar()" id="mobileFilterToggle"
+          class="md:hidden px-2.5 py-1.5 rounded-xl bg-white/90 border border-forest-500/20 text-xs font-medium text-forest-800 flex items-center gap-1">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3c2.755 0 5.455.232 8.083.678.533.09.917.556.917 1.096v1.044a2.25 2.25 0 01-.659 1.591l-5.432 5.432a2.25 2.25 0 00-.659 1.591v2.927a2.25 2.25 0 01-1.244 2.013L9.75 21v-6.568a2.25 2.25 0 00-.659-1.591L3.659 7.409A2.25 2.25 0 013 5.818V4.774c0-.54.384-1.006.917-1.096A48.32 48.32 0 0112 3z"/>
+          </svg>
+          筛选
+        </button>
+        <button onclick="openGuideDrawer()"
+          class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-white/90 hover:bg-forest-50 border border-forest-500/25 text-xs font-semibold text-forest-800 flex items-center gap-1.5 transition">
+          <svg class="w-3.5 h-3.5 text-forest-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25"/>
+          </svg>
+          <span>北京自然图鉴</span>
+        </button>
+        <button onclick="openSafetyModal()"
+          class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-amber-50/95 hover:bg-amber-100 border border-amber-500/35 text-xs font-semibold text-amber-900 flex items-center gap-1.5 transition">
+          <svg class="w-3.5 h-3.5 text-amber-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z"/>
+          </svg>
+          <span class="hidden sm:inline">进山/公园须知</span>
+          <span class="sm:hidden">须知</span>
+        </button>
+        <button onclick="startReportFlow()"
+          class="px-3 py-1.5 rounded-xl bg-forest-700 hover:bg-forest-800 text-white text-xs font-semibold flex items-center gap-1 shadow-sm transition">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>
+          </svg>
+          <span>上报点位</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 快捷多维筛选条 -->
+    <div id="filterBar" class="hidden md:flex glass-panel pointer-events-auto rounded-2xl px-3 py-2 flex-wrap items-center gap-x-3 gap-y-2 text-xs">
+      <!-- 安全等级筛选 -->
+      <div class="flex items-center gap-1 flex-wrap">
+        <span class="text-[11px] font-semibold text-slateink-700 mr-0.5">安全等级:</span>
+        <button data-risk="all" onclick="setRiskFilter('all')" class="risk-pill px-2 py-1 rounded-lg font-medium bg-forest-700 text-white transition">全部</button>
+        <button data-risk="edible" onclick="setRiskFilter('edible')" class="risk-pill px-2 py-1 rounded-lg font-medium bg-white/80 hover:bg-emerald-50 text-emerald-800 border border-emerald-600/20 flex items-center gap-1 transition">
+          <span class="w-2 h-2 rounded-full bg-emerald-600"></span>可食用
+        </button>
+        <button data-risk="caution" onclick="setRiskFilter('caution')" class="risk-pill px-2 py-1 rounded-lg font-medium bg-white/80 hover:bg-amber-50 text-amber-800 border border-amber-600/25 flex items-center gap-1 transition">
+          <span class="w-2 h-2 rounded-full bg-amber-500"></span>慎食
+        </button>
+        <button data-risk="toxic" onclick="setRiskFilter('toxic')" class="risk-pill px-2 py-1 rounded-lg font-medium bg-white/80 hover:bg-red-50 text-red-700 border border-red-600/25 flex items-center gap-1 transition">
+          <span class="w-2 h-2 rounded-full bg-red-600"></span>剧毒警示
+        </button>
+      </div>
+
+      <span class="hidden lg:inline-block w-px h-4 bg-forest-500/15"></span>
+
+      <!-- 全年季节筛选 -->
+      <div class="flex items-center gap-1 flex-wrap">
+        <span class="text-[11px] font-semibold text-slateink-700 mr-0.5">季节:</span>
+        <button data-season="all" onclick="setSeasonFilter('all')" class="season-pill px-2 py-1 rounded-lg font-medium bg-forest-700 text-white transition">全年</button>
+        <button data-season="spring" onclick="setSeasonFilter('spring')" class="season-pill px-2 py-1 rounded-lg font-medium bg-white/80 hover:bg-forest-50 text-slateink-800 border border-forest-500/15 transition">春季野菜3-5月</button>
+        <button data-season="early-summer" onclick="setSeasonFilter('early-summer')" class="season-pill px-2 py-1 rounded-lg font-medium bg-white/80 hover:bg-forest-50 text-slateink-800 border border-forest-500/15 transition">初夏6月</button>
+        <button data-season="flood" onclick="setSeasonFilter('flood')" class="season-pill px-2 py-1 rounded-lg font-medium bg-white/80 hover:bg-forest-50 text-slateink-800 border border-forest-500/15 transition">主汛期采菌7-9月</button>
+        <button data-season="autumn" onclick="setSeasonFilter('autumn')" class="season-pill px-2 py-1 rounded-lg font-medium bg-white/80 hover:bg-forest-50 text-slateink-800 border border-forest-500/15 transition">深秋10月</button>
+      </div>
+
+      <span class="hidden lg:inline-block w-px h-4 bg-forest-500/15"></span>
+
+      <!-- 典型生境筛选 -->
+      <div class="flex items-center gap-1.5">
+        <span class="text-[11px] font-semibold text-slateink-700">生境:</span>
+        <select id="habitatSelect" onchange="setHabitatFilter(this.value)"
+          class="px-2 py-1 rounded-lg bg-white/90 border border-forest-500/20 text-xs text-slateink-900 focus:outline-none focus:ring-2 focus:ring-forest-500/30 cursor-pointer">
+          <option value="all">全部生境</option>
+          <option value="板栗林">板栗林</option>
+          <option value="栎树林">栎树林</option>
+          <option value="油松林">油松林</option>
+          <option value="白桦杂木林">白桦杂木林</option>
+          <option value="公园草坪与河道">公园草坪与河道</option>
+        </select>
+      </div>
+
+      <!-- 图鉴联动标签 / 当前命中计数 / 重置按钮 -->
+      <div class="flex items-center gap-2 ml-auto">
+        <span id="guideLinkBadge" class="hidden items-center gap-1 px-2 py-0.5 rounded-lg bg-forest-100 text-forest-800 border border-forest-500/30 text-[11px] font-semibold">
+          <span id="guideLinkText"></span>
+          <button onclick="clearGuideSpeciesFilter()" class="hover:text-red-600 ml-0.5" title="取消图鉴联动">×</button>
+        </span>
+        <span id="filteredSummary" class="text-[11px] font-medium text-forest-800 tabular-nums">共 14 处点位</span>
+        <button id="resetFiltersBtn" onclick="resetAllFilters()" class="hidden px-2 py-0.5 rounded-lg bg-ivory-200 hover:bg-forest-100 text-slateink-800 text-[11px] font-medium transition">
+          重置
+        </button>
+      </div>
+    </div>
+
+    <!-- 选点模式提示横幅 -->
+    <div id="pickingBanner" class="hidden pointer-events-auto self-center glass-panel rounded-2xl px-4 py-2 border-amber-500/50 bg-amber-50/95 flex items-center gap-3 text-xs text-amber-950 shadow-lg animate-fade-up">
+      <span class="w-2.5 h-2.5 rounded-full bg-amber-500 animate-ping shrink-0"></span>
+      <span class="font-semibold">地图选点模式已开启：</span>
+      <span>点击地图拾取发现位置（当前：<span id="pickingBannerCoords" class="font-mono font-bold">40.1500, 116.4000</span>）</span>
+      <button onclick="showReportModal()" class="px-2.5 py-1 rounded-lg bg-forest-700 text-white font-semibold hover:bg-forest-800 transition">展开上报表单</button>
+      <button onclick="cancelReportFlow()" class="px-2 py-1 rounded-lg bg-white border border-amber-600/30 text-amber-900 hover:bg-amber-100 transition">退出选点</button>
+    </div>
+  </header>
+
+  <!-- 右下角地图工具栏（标准/卫星切换、复位视角、点位列表、图例） -->
+  <aside class="fixed right-3 bottom-16 z-20 flex flex-col items-end gap-2 pointer-events-none">
+    <!-- 图例浮窗 -->
+    <div id="legendCard" class="glass-panel pointer-events-auto rounded-2xl px-3 py-2.5 text-[11px] text-slateink-800 max-w-[215px]">
+      <div class="flex items-center justify-between gap-3 mb-1.5">
+        <span class="font-bold text-forest-800">图例说明</span>
+        <button onclick="toggleLegend()" class="text-slateink-700/70 hover:text-forest-800 text-[10px]">收起</button>
+      </div>
+      <div class="grid grid-cols-2 gap-x-3 gap-y-1.5 border-b border-forest-500/10 pb-2 mb-2">
+        <div class="flex items-center gap-1.5">
+          <span class="w-5 h-5 rounded-full bg-forest-700 text-white flex items-center justify-center shrink-0">
+            <svg class="w-3 h-3" viewBox="0 0 24 24" fill="currentColor"><path d="M4 13c0-4.5 3.6-8 8-8s8 3.5 8 8H4zm5.5 0h5v5.5a2.5 2.5 0 01-5 0V13z"/></svg>
+          </span>
+          <span>野生菌</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="w-5 h-5 rounded-full bg-forest-600 text-white flex items-center justify-center shrink-0">
+            <svg class="w-3 h-3" viewBox="0 0 24 24" fill="currentColor"><path d="M19 4C11 4 6 9 6 17c0 1 .1 2 .3 3 1 .2 2 .3 3 .3 8 0 13-5 13-13 0-1-.1-2-.3-3-.9-.1-1.9 0-3 0zm-9.6 12.6c1.5-2.8 4-5.2 6.8-6.8-2.2 2.4-4.3 4.8-5.8 7.6-.4-.2-.7-.5-1-.8z"/></svg>
+          </span>
+          <span>野菜</span>
+        </div>
+      </div>
+      <div class="space-y-1">
+        <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-emerald-600 shrink-0"></span><span>常见可食（仍须仔细辨识）</span></div>
+        <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0"></span><span>慎食 / 须特殊处理</span></div>
+        <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-red-600 shrink-0"></span><span>剧毒警示 · 严禁采食</span></div>
+      </div>
+    </div>
+
+    <button id="legendExpandBtn" onclick="toggleLegend()" class="hidden glass-panel pointer-events-auto px-2.5 py-1.5 rounded-xl text-xs font-semibold text-forest-800 hover:bg-white transition">
+      图例
+    </button>
+
+    <!-- 地图视图切换与工具按钮 -->
+    <div class="glass-panel pointer-events-auto rounded-2xl p-1.5 flex items-center gap-1 text-xs font-semibold">
+      <button id="btnVectorMap" onclick="switchBaseMap('vector')" class="px-2.5 py-1.5 rounded-xl bg-forest-700 text-white transition">
+        标准地图
+      </button>
+      <button id="btnSatelliteMap" onclick="switchBaseMap('satellite')" class="px-2.5 py-1.5 rounded-xl text-slateink-800 hover:bg-forest-50 transition">
+        卫星地图
+      </button>
+      <span class="w-px h-4 bg-forest-500/20 mx-0.5"></span>
+      <button onclick="resetMapView()" class="px-2.5 py-1.5 rounded-xl text-forest-800 hover:bg-forest-50 transition" title="返回全北京视角">
+        全北京
+      </button>
+      <button onclick="openSpotListDrawer()" class="px-2.5 py-1.5 rounded-xl text-forest-800 hover:bg-forest-50 transition flex items-center gap-1" title="查看当前筛选点位列表">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 6.75h12M8.25 12h12m-12 5.25h12M3.75 6.75h.007v.008H3.75V6.75zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zM3.75 12h.007v.008H3.75V12zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm-.375 5.25h.007v.008H3.75v-.008zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z"/>
+        </svg>
+        <span class="hidden sm:inline">点位列表</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- 点位详情卡片（PC 左侧浮层 / 移动端底部弹层） -->
+  <section id="spotDetailCard" class="hidden fixed z-30 left-3 right-3 bottom-14 md:bottom-auto md:top-[126px] md:right-auto md:w-[392px] max-h-[74dvh] md:max-h-[calc(100dvh-195px)] glass-panel rounded-2xl overflow-hidden flex flex-col shadow-2xl animate-fade-up">
+    <!-- 动态渲染内容 -->
+  </section>
+
+  <!-- 点位列表抽屉（快速检索与地图离线兜底浏览） -->
+  <div id="spotListDrawer" class="hidden fixed inset-0 z-40">
+    <div onclick="closeSpotListDrawer()" class="absolute inset-0 bg-slateink-900/35 backdrop-blur-[2px]"></div>
+    <div class="absolute left-0 top-0 bottom-0 w-full max-w-md bg-ivory-50 shadow-2xl flex flex-col border-r border-forest-500/15 animate-fade-up">
+      <div class="px-5 py-4 bg-forest-800 text-ivory-50 flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-bold">当前筛选点位列表</h2>
+          <p id="spotListSub" class="text-xs text-forest-100/80 mt-0.5">点击任意点位可在地图定位并查看详情</p>
+        </div>
+        <button onclick="closeSpotListDrawer()" class="p-1.5 rounded-lg hover:bg-white/15 transition" aria-label="关闭点位列表">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div id="spotListBody" class="flex-1 overflow-y-auto custom-scroll p-3.5 space-y-2.5"></div>
+    </div>
+  </div>
+
+  <!-- 北京野生菌与野菜图鉴抽屉（不破坏地图状态） -->
+  <div id="guideDrawer" class="hidden fixed inset-0 z-40">
+    <div onclick="closeGuideDrawer()" class="absolute inset-0 bg-slateink-900/40 backdrop-blur-[2px]"></div>
+    <div class="absolute right-0 top-0 bottom-0 w-full max-w-2xl bg-ivory-50 shadow-2xl flex flex-col border-l border-forest-500/15">
+      <!-- 图鉴头部 -->
+      <div class="px-5 py-4 bg-forest-800 text-ivory-50 flex items-center justify-between shrink-0">
+        <div>
+          <h2 class="text-lg font-bold flex items-center gap-2">
+            <span>北京野生菌与野菜自然图鉴</span>
+            <span id="guideTotalBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-forest-500/60 text-ivory-50">15 种</span>
+          </h2>
+          <p class="text-xs text-forest-100/85 mt-0.5">含形态分辨要点、北京高发区域与易混淆剧毒物种对比</p>
+        </div>
+        <button onclick="closeGuideDrawer()" class="p-2 rounded-xl hover:bg-white/15 transition" aria-label="关闭图鉴">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- 图鉴筛选栏 -->
+      <div class="px-5 py-3 bg-ivory-100 border-b border-forest-500/15 space-y-2.5 shrink-0">
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="flex items-center bg-white rounded-xl p-1 border border-forest-500/15 text-xs font-semibold">
+            <button data-gcat="all" onclick="setGuideCategory('all')" class="guide-cat-btn px-2.5 py-1 rounded-lg bg-forest-700 text-white transition">全部</button>
+            <button data-gcat="mushroom" onclick="setGuideCategory('mushroom')" class="guide-cat-btn px-2.5 py-1 rounded-lg text-slateink-700 hover:text-forest-800 transition">野生菌</button>
+            <button data-gcat="plant" onclick="setGuideCategory('plant')" class="guide-cat-btn px-2.5 py-1 rounded-lg text-slateink-700 hover:text-forest-800 transition">野菜与毒草</button>
+          </div>
+
+          <div class="flex items-center gap-1 text-xs flex-wrap">
+            <button data-grisk="all" onclick="setGuideRisk('all')" class="guide-risk-btn px-2.5 py-1 rounded-lg font-medium bg-forest-700 text-white transition">全部等级</button>
+            <button data-grisk="edible" onclick="setGuideRisk('edible')" class="guide-risk-btn px-2.5 py-1 rounded-lg font-medium bg-white border border-emerald-600/25 text-emerald-800 transition">可食用</button>
+            <button data-grisk="caution" onclick="setGuideRisk('caution')" class="guide-risk-btn px-2.5 py-1 rounded-lg font-medium bg-white border border-amber-500/30 text-amber-800 transition">慎食</button>
+            <button data-grisk="toxic" onclick="setGuideRisk('toxic')" class="guide-risk-btn px-2.5 py-1 rounded-lg font-medium bg-white border border-red-600/30 text-red-700 transition">剧毒警示</button>
+          </div>
+        </div>
+
+        <div class="relative">
+          <svg class="w-4 h-4 text-slateink-700/60 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/>
+          </svg>
+          <input id="guideSearchInput" type="text" oninput="renderGuideList()"
+            placeholder="检索图鉴名称、俗称、特征或易混毒物（如：肉褐鳞、毒芹、帽裙靴、饮酒）..."
+            class="w-full pl-9 pr-3 py-1.5 rounded-xl bg-white border border-forest-500/20 text-xs text-slateink-900 focus:outline-none focus:ring-2 focus:ring-forest-500/40 select-text" />
+        </div>
+      </div>
+
+      <!-- 图鉴内容列表 -->
+      <div id="guideListContainer" class="flex-1 overflow-y-auto custom-scroll p-4 sm:p-5 space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- 上报点位弹窗（与地图选点联动） -->
+  <div id="reportModal" class="hidden fixed inset-0 z-40 flex items-end sm:items-center justify-center p-0 sm:p-4 pointer-events-none">
+    <div onclick="minimizeReportModal()" class="absolute inset-0 bg-slateink-900/30 pointer-events-auto"></div>
+    <div class="relative pointer-events-auto w-full sm:max-w-xl max-h-[88dvh] bg-ivory-50 rounded-t-3xl sm:rounded-2xl shadow-2xl border border-forest-500/20 flex flex-col overflow-hidden animate-fade-up">
+      <div class="px-5 py-3.5 bg-forest-800 text-ivory-50 flex items-center justify-between shrink-0">
+        <div>
+          <h2 class="text-base font-bold">上报北京自然观察点位</h2>
+          <p class="text-[11px] text-forest-100/80">记录本地物种分布与生境，支持坐标模糊化与照片压缩</p>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button type="button" onclick="minimizeReportModal()" class="px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-medium transition">
+            回地图选点
+          </button>
+          <button type="button" onclick="cancelReportFlow()" class="p-1.5 rounded-lg hover:bg-white/15 transition" aria-label="取消上报">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <form id="reportForm" onsubmit="submitReportForm(event)" class="flex-1 overflow-y-auto custom-scroll p-5 space-y-4 text-xs select-text">
+        <!-- 坐标拾取栏 -->
+        <div class="rounded-xl bg-forest-50 border border-forest-500/20 p-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="font-semibold text-forest-800">已拾取位置坐标（GCJ-02）</div>
+            <div class="mt-1 flex items-center gap-2">
+              <label class="flex items-center gap-1 text-[11px] text-slateink-700">
+                纬度
+                <input id="repLat" type="number" step="0.000001" required
+                  class="w-28 px-2 py-1 rounded-lg bg-white border border-forest-500/25 font-mono text-xs text-slateink-900" />
+              </label>
+              <label class="flex items-center gap-1 text-[11px] text-slateink-700">
+                经度
+                <input id="repLng" type="number" step="0.000001" required
+                  class="w-28 px-2 py-1 rounded-lg bg-white border border-forest-500/25 font-mono text-xs text-slateink-900" />
+              </label>
+            </div>
+          </div>
+          <button type="button" onclick="minimizeReportModal()" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-semibold transition">
+            在地图上点击重选
+          </button>
+        </div>
+
+        <!-- 类别与物种名 -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-slateink-800 mb-1">观察类别 <span class="text-red-600">*</span></label>
+            <div class="grid grid-cols-2 gap-2">
+              <label class="flex items-center justify-center gap-1.5 p-2 rounded-xl border border-forest-500/25 bg-white cursor-pointer has-[:checked]:bg-forest-700 has-[:checked]:text-white has-[:checked]:border-forest-700 font-semibold transition">
+                <input type="radio" name="repCategory" value="mushroom" checked onchange="onReportCategoryChange()" class="sr-only" />
+                <span>野生菌</span>
+              </label>
+              <label class="flex items-center justify-center gap-1.5 p-2 rounded-xl border border-forest-500/25 bg-white cursor-pointer has-[:checked]:bg-forest-700 has-[:checked]:text-white has-[:checked]:border-forest-700 font-semibold transition">
+                <input type="radio" name="repCategory" value="plant" onchange="onReportCategoryChange()" class="sr-only" />
+                <span>野菜</span>
+              </label>
+            </div>
+          </div>
+
+          <div>
+            <label for="repGuidePreset" class="block font-semibold text-slateink-800 mb-1">从图鉴快速选择</label>
+            <select id="repGuidePreset" onchange="onReportPresetChange(this.value)"
+              class="w-full px-3 py-2 rounded-xl bg-white border border-forest-500/25 text-xs text-slateink-900 focus:outline-none focus:ring-2 focus:ring-forest-500/40">
+              <option value="">-- 可选：一键填充物种与安全等级 --</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label for="repSpeciesName" class="block font-semibold text-slateink-800 mb-1">物种名称 <span class="text-red-600">*</span></label>
+          <input id="repSpeciesName" type="text" required maxlength="40" placeholder="例如：鸡油菌、榛蘑、春季野蒜、疑似大青褶伞"
+            class="w-full px-3 py-2 rounded-xl bg-white border border-forest-500/25 text-xs text-slateink-900 focus:outline-none focus:ring-2 focus:ring-forest-500/40" />
+        </div>
+
+        <!-- 区县与具体村镇/公园 -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="repDistrict" class="block font-semibold text-slateink-800 mb-1">所属区县 <span class="text-red-600">*</span></label>
+            <select id="repDistrict" required onchange="checkUrbanReportWarning()"
+              class="w-full px-3 py-2 rounded-xl bg-white border border-forest-500/25 text-xs text-slateink-900 focus:outline-none focus:ring-2 focus:ring-forest-500/40">
+              <option value="">请选择北京区县</option>
+              <option value="怀柔区">怀柔区</option>
+              <option value="密云区">密云区</option>
+              <option value="延庆区">延庆区</option>
+              <option value="门头沟区">门头沟区</option>
+              <option value="房山区">房山区</option>
+              <option value="昌平区">昌平区</option>
+              <option value="平谷区">平谷区</option>
+              <option value="海淀区">海淀区</option>
+              <option value="朝阳区">朝阳区</option>
+            </select>
+          </div>
+          <div>
+            <label for="repLocation" class="block font-semibold text-slateink-800 mb-1">具体村镇 / 公园 <span class="text-red-600">*</span></label>
+            <input id="repLocation" type="text" required maxlength="50" oninput="checkUrbanReportWarning()" placeholder="如：渤海镇某栗树沟、温榆河公园"
+              class="w-full px-3 py-2 rounded-xl bg-white border border-forest-500/25 text-xs text-slateink-900 focus:outline-none focus:ring-2 focus:ring-forest-500/40" />
+          </div>
+        </div>
+
+        <!-- 城区公园勾选与自动拦截提醒 -->
+        <div class="space-y-2">
+          <label class="inline-flex items-center gap-2 cursor-pointer text-slateink-800 font-medium">
+            <input id="repIsUrbanPark" type="checkbox" onchange="checkUrbanReportWarning()" class="rounded border-forest-500/40 text-forest-700 focus:ring-forest-500" />
+            <span>该点位属于城区公园 / 市政绿化带 / 河道绿地</span>
+          </label>
+          <div id="urbanAutoAlert" class="hidden rounded-xl bg-amber-50 border border-amber-500/50 p-3 text-amber-950 flex items-start gap-2.5">
+            <svg class="w-4 h-4 text-amber-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/>
+            </svg>
+            <div class="leading-relaxed">
+              <span class="font-bold">城区禁采自动提醒：</span>该区域仅限自然观察记录，市政绿地定期喷洒除草剂/杀虫剂，提交后将自动打上<strong>「城市自然观察点 · 严禁采食」</strong>禁采标签。
+            </div>
+          </div>
+        </div>
+
+        <!-- 安全等级与发现月份 -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="repRisk" class="block font-semibold text-slateink-800 mb-1">安全等级 <span class="text-red-600">*</span></label>
+            <select id="repRisk" required
+              class="w-full px-3 py-2 rounded-xl bg-white border border-forest-500/25 text-xs text-slateink-900 focus:outline-none focus:ring-2 focus:ring-forest-500/40">
+              <option value="edible">常见可食（绿色标记）</option>
+              <option value="caution">慎食 / 须特殊处理（琥珀橙标记）</option>
+              <option value="toxic">剧毒警示 · 严禁采食（警示红标记）</option>
+            </select>
+          </div>
+          <div>
+            <label for="repMonth" class="block font-semibold text-slateink-800 mb-1">发现月份 <span class="text-red-600">*</span></label>
+            <select id="repMonth" required
+              class="w-full px-3 py-2 rounded-xl bg-white border border-forest-500/25 text-xs text-slateink-900 focus:outline-none focus:ring-2 focus:ring-forest-500/40">
+              <option value="1">1 月</option>
+              <option value="2">2 月</option>
+              <option value="3">3 月（春季野菜）</option>
+              <option value="4">4 月（春季野菜）</option>
+              <option value="5">5 月（春末/羊肚菌）</option>
+              <option value="6">6 月（初夏）</option>
+              <option value="7">7 月（主汛期采菌）</option>
+              <option value="8" selected>8 月（主汛期采菌）</option>
+              <option value="9">9 月（主汛期采菌）</option>
+              <option value="10">10 月（深秋松乳菇等）</option>
+              <option value="11">11 月</option>
+              <option value="12">12 月</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- 生境多选 -->
+        <div>
+          <label class="block font-semibold text-slateink-800 mb-1.5">典型生境（可多选）</label>
+          <div id="repHabitatsGroup" class="flex flex-wrap gap-2">
+            <label class="cursor-pointer"><input type="checkbox" name="repHabitat" value="板栗林" class="peer sr-only" /><span class="inline-block px-2.5 py-1.5 rounded-xl bg-white border border-forest-500/20 peer-checked:bg-forest-700 peer-checked:text-white peer-checked:border-forest-700 font-medium transition">板栗林</span></label>
+            <label class="cursor-pointer"><input type="checkbox" name="repHabitat" value="栎树林" class="peer sr-only" /><span class="inline-block px-2.5 py-1.5 rounded-xl bg-white border border-forest-500/20 peer-checked:bg-forest-700 peer-checked:text-white peer-checked:border-forest-700 font-medium transition">栎树林</span></label>
+            <label class="cursor-pointer"><input type="checkbox" name="repHabitat" value="油松林" class="peer sr-only" /><span class="inline-block px-2.5 py-1.5 rounded-xl bg-white border border-forest-500/20 peer-checked:bg-forest-700 peer-checked:text-white peer-checked:border-forest-700 font-medium transition">油松林</span></label>
+            <label class="cursor-pointer"><input type="checkbox" name="repHabitat" value="白桦杂木林" class="peer sr-only" /><span class="inline-block px-2.5 py-1.5 rounded-xl bg-white border border-forest-500/20 peer-checked:bg-forest-700 peer-checked:text-white peer-checked:border-forest-700 font-medium transition">白桦杂木林</span></label>
+            <label class="cursor-pointer"><input type="checkbox" name="repHabitat" value="公园草坪与河道" class="peer sr-only" /><span class="inline-block px-2.5 py-1.5 rounded-xl bg-white border border-forest-500/20 peer-checked:bg-forest-700 peer-checked:text-white peer-checked:border-forest-700 font-medium transition">公园草坪与河道</span></label>
+          </div>
+        </div>
+
+        <!-- 现场照片上传 + Canvas 压缩预览 -->
+        <div>
+          <label class="block font-semibold text-slateink-800 mb-1">现场照片（选填 · 自动 Canvas 压缩至最大宽 600px / JPEG 0.7）</label>
+          <div class="flex items-center gap-3">
+            <label class="px-3.5 py-2 rounded-xl bg-white hover:bg-forest-50 border border-dashed border-forest-500/40 text-forest-800 font-semibold cursor-pointer transition inline-flex items-center gap-1.5">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z"/>
+                <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0z"/>
+              </svg>
+              <span>选择现场照片</span>
+              <input id="repPhotoInput" type="file" accept="image/*" onchange="handlePhotoUpload(event)" class="hidden" />
+            </label>
+            <span id="photoCompressInfo" class="text-[11px] text-slateink-700">支持 JPG/PNG/WebP，本地压缩存储</span>
+          </div>
+          <div id="photoPreviewWrap" class="hidden mt-2 relative inline-block">
+            <img id="photoPreviewImg" alt="压缩后照片预览" class="max-h-36 rounded-xl border border-forest-500/20 object-cover" />
+            <button type="button" onclick="clearUploadedPhoto()" class="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-slateink-900 text-white text-xs flex items-center justify-center hover:bg-red-600 transition" title="移除照片">×</button>
+          </div>
+        </div>
+
+        <!-- 备注 -->
+        <div>
+          <label for="repNotes" class="block font-semibold text-slateink-800 mb-1">观察备注（生境细节、雨后出菇天数、路况提醒等）</label>
+          <textarea id="repNotes" rows="3" maxlength="300" placeholder="例如：大雨后第3天在阴坡腐殖层发现零星群生，山路湿滑需穿防滑鞋..."
+            class="w-full px-3 py-2 rounded-xl bg-white border border-forest-500/25 text-xs text-slateink-900 focus:outline-none focus:ring-2 focus:ring-forest-500/40"></textarea>
+        </div>
+
+        <!-- 坐标模糊化开关（默认勾选） -->
+        <div class="rounded-xl bg-ivory-100 border border-forest-500/20 p-3 space-y-2.5">
+          <label class="flex items-start gap-2.5 cursor-pointer">
+            <input id="repBlurCoords" type="checkbox" checked class="mt-0.5 rounded border-forest-500/40 text-forest-700 focus:ring-forest-500" />
+            <span class="leading-relaxed">
+              <strong class="text-forest-800">保护私密点位（默认开启）：</strong>提交时自动对经纬度随机偏移约 <strong>±500 米</strong>，防止精准坐标外泄与过度采挖。
+            </span>
+          </label>
+          <label class="flex items-start gap-2.5 cursor-pointer pt-2 border-t border-forest-500/15">
+            <input id="repComplianceAck" type="checkbox" required class="mt-0.5 rounded border-red-500/50 text-forest-700 focus:ring-forest-500" />
+            <span class="leading-relaxed text-slateink-900 font-medium">
+              我已知晓本平台仅作自然观察记录，不构成食用建议，且未擅闯私人承包林地或封闭保护区 <span class="text-red-600">*</span>
+            </span>
+          </label>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button type="button" onclick="cancelReportFlow()" class="px-4 py-2 rounded-xl bg-ivory-200 hover:bg-ivory-200/80 text-slateink-800 font-semibold transition">取消</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-forest-700 hover:bg-forest-800 text-white font-semibold shadow-sm transition">提交观察点位</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 首次进入强制免责弹窗（sessionStorage 控制） -->
+  <div id="disclaimerModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slateink-900/70 backdrop-blur-sm">
+    <div class="max-w-xl w-full bg-ivory-50 rounded-2xl shadow-2xl border border-red-600/30 overflow-hidden animate-fade-up max-h-[90dvh] flex flex-col">
+      <div class="px-5 py-4 bg-gradient-to-r from-red-700 to-amber-700 text-white shrink-0">
+        <div class="flex items-center gap-2.5">
+          <svg class="w-6 h-6 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/>
+          </svg>
+          <div>
+            <h2 class="text-base font-bold">北京野生菌与野菜观察 · 重要安全免责声明</h2>
+            <p class="text-[11px] text-white/90">进入系统前请务必完整阅读以下生命安全准则</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="p-5 overflow-y-auto custom-scroll space-y-3.5 text-xs text-slateink-800 leading-relaxed select-text">
+        <div class="rounded-xl bg-red-50 border border-red-500/30 p-3.5">
+          <div class="font-bold text-red-800 mb-1">1. 最高安全铁律：不熟悉、不确定的野菌与野菜绝对不采不食</div>
+          <p>本平台所有点位与图鉴信息<strong>仅用于北京地区自然生态观察与科普记录，绝不构成任何采摘或食用建议</strong>。自然界存在高度形态变异，切勿凭手机照片或个人经验轻易试吃。</p>
+        </div>
+
+        <div class="rounded-xl bg-amber-50 border border-amber-500/35 p-3.5">
+          <div class="font-bold text-amber-950 mb-1">2. 牢记剧毒鹅膏“帽、裙、靴”保命口诀</div>
+          <p>同时具备<strong>头上戴帽（菌盖）+ 腰间系裙（菌环）+ 脚上穿靴（基部杯状/球状菌托）</strong>的野生菌，极可能是致命毒鹅膏类，务必远离，切勿触碰入口！</p>
+        </div>
+
+        <div class="rounded-xl bg-red-50/70 border border-red-400/35 p-3.5">
+          <div class="font-bold text-red-900 mb-1">3. 重点警惕北京本地高致死毒物：肉褐鳞环柄菇 &amp; 毒芹</div>
+          <ul class="list-disc pl-4 space-y-1">
+            <li><strong>肉褐鳞环柄菇</strong>：北京郊区林下与<strong>城区公园松柏下、草坪</strong>均有出现，个头小且易被误认为榛蘑，含剧毒鹅膏毒肽，致死率极高！</li>
+            <li><strong>毒芹 / 商陆</strong>：河沟水边常见剧毒植物，毒芹酷似水芹菜、商陆嫩叶酷似野菜，误食少量即可引起神经麻痹与呼吸衰竭。</li>
+          </ul>
+        </div>
+
+        <div class="rounded-xl bg-ivory-100 border border-forest-500/20 p-3.5">
+          <div class="font-bold text-forest-900 mb-1.5">4. 坚决破除 5 大致命“土法验毒”谣言</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
+            <div class="flex items-start gap-1.5"><span class="text-red-600 font-bold">✕</span><span><strong>银针/大蒜同煮变黑才有毒</strong> — 剧毒鹅膏不与银器/大蒜反应！</span></div>
+            <div class="flex items-start gap-1.5"><span class="text-red-600 font-bold">✕</span><span><strong>生虫/蜗牛咬过就无毒</strong> — 昆虫对鹅膏毒肽不敏感，致命毒菌也常长虫！</span></div>
+            <div class="flex items-start gap-1.5"><span class="text-red-600 font-bold">✕</span><span><strong>颜色朴素灰白就安全</strong> — 致命白毒伞、肉褐鳞环柄菇颜色均很素雅！</span></div>
+            <div class="flex items-start gap-1.5"><span class="text-red-600 font-bold">✕</span><span><strong>高温久煮/晒干能解毒</strong> — 鹅膏毒肽化学性质极稳定，高温不破坏！</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-5 py-3.5 bg-ivory-100 border-t border-forest-500/15 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
+        <label class="flex items-center gap-2 text-xs font-semibold text-slateink-900 cursor-pointer">
+          <input id="disclaimerCheck" type="checkbox" onchange="toggleDisclaimerBtn()" class="rounded border-forest-600 text-forest-700 focus:ring-forest-500 w-4 h-4" />
+          <span>我已完整阅读并承诺严守自然观察安全准则</span>
+        </label>
+        <button id="disclaimerConfirmBtn" disabled onclick="acceptDisclaimer()"
+          class="px-5 py-2.5 rounded-xl bg-forest-700 disabled:bg-slateink-700/30 disabled:cursor-not-allowed hover:bg-forest-800 text-white text-xs font-bold transition shrink-0">
+          确认并进入地图
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 北京专属「进山/公园须知」弹窗 -->
+  <div id="safetyModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div onclick="closeSafetyModal()" class="absolute inset-0 bg-slateink-900/55 backdrop-blur-[2px]"></div>
+    <div class="relative max-w-2xl w-full bg-ivory-50 rounded-2xl shadow-2xl border border-forest-500/20 overflow-hidden max-h-[88dvh] flex flex-col animate-fade-up">
+      <div class="px-5 py-4 bg-forest-800 text-ivory-50 flex items-center justify-between shrink-0">
+        <div>
+          <h2 class="text-base font-bold">北京专属「进山 / 公园自然观察须知」</h2>
+          <p class="text-[11px] text-forest-100/80 mt-0.5">合法合规、安全防灾、保护京郊脆弱山地生态</p>
+        </div>
+        <button onclick="closeSafetyModal()" class="p-1.5 rounded-lg hover:bg-white/15 transition" aria-label="关闭须知">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto custom-scroll space-y-3 text-xs text-slateink-800 leading-relaxed select-text">
+        <div class="rounded-xl bg-white border border-amber-500/35 p-4 flex gap-3">
+          <span class="w-7 h-7 rounded-lg bg-amber-100 text-amber-800 font-bold flex items-center justify-center shrink-0">01</span>
+          <div>
+            <h3 class="font-bold text-slateink-900 text-sm">严禁私闯承包林地与谨防果园农残</h3>
+            <p class="mt-1">怀柔、密云、昌平、海淀西山等地大量板栗林、核桃园、樱桃园均属村民私人承包经营，<strong>严禁翻越围栏或擅入有警示牌林地</strong>；且经济果林会定期喷洒农药与除草剂，林下菌草存在农药残留风险。</p>
+          </div>
+        </div>
+
+        <div class="rounded-xl bg-white border border-red-500/35 p-4 flex gap-3">
+          <span class="w-7 h-7 rounded-lg bg-red-100 text-red-700 font-bold flex items-center justify-center shrink-0">02</span>
+          <div>
+            <h3 class="font-bold text-red-900 text-sm">城区公园与绿化带严禁采挖（仅限拍照观察）</h3>
+            <p class="mt-1">朝阳（奥森、温榆河等）、海淀各大公园、河道绿地及小区草坪定期喷洒除草剂、杀虫剂并承接城市径流污染；同时雨后草坪与松柏下高发<strong>大青褶伞</strong>与致命<strong>肉褐鳞环柄菇</strong>，严禁任何形式的采摘挖取。</p>
+          </div>
+        </div>
+
+        <div class="rounded-xl bg-white border border-forest-500/25 p-4 flex gap-3">
+          <span class="w-7 h-7 rounded-lg bg-forest-100 text-forest-800 font-bold flex items-center justify-center shrink-0">03</span>
+          <div>
+            <h3 class="font-bold text-slateink-900 text-sm">遵守北京森林防火期与自然保护区法规</h3>
+            <p class="mt-1">北京每年 <strong>11 月 1 日至次年 5 月 31 日</strong>为森林防火期，严禁携带火种进山、严禁林区吸烟野炊。雾灵山、百花山、喇叭沟门、松山等自然保护区核心区受法律保护，严禁擅闯与采挖野生动植物。</p>
+          </div>
+        </div>
+
+        <div class="rounded-xl bg-white border border-amber-500/30 p-4 flex gap-3">
+          <span class="w-7 h-7 rounded-lg bg-amber-100 text-amber-800 font-bold flex items-center justify-center shrink-0">04</span>
+          <div>
+            <h3 class="font-bold text-slateink-900 text-sm">山区主汛期防灾与无信号通信安全</h3>
+            <p class="mt-1">门头沟、房山、怀柔、密云深山沟谷多处<strong>无手机信号</strong>；每年 <strong>7–8 月主汛期</strong>强降雨频繁，极易突发山洪、泥石流与山体落石。雨天及预警期间切勿进山，切忌独自深入未开发野山。</p>
+          </div>
+        </div>
+
+        <div class="rounded-xl bg-white border border-forest-500/25 p-4 flex gap-3">
+          <span class="w-7 h-7 rounded-lg bg-forest-100 text-forest-800 font-bold flex items-center justify-center shrink-0">05</span>
+          <div>
+            <h3 class="font-bold text-slateink-900 text-sm">防蜱虫、防野蜂毒蛇与标准户外装备</h3>
+            <p class="mt-1">进山务必穿<strong>浅色长袖长裤并扎紧裤脚</strong>、穿防滑登山鞋，喷涂驱虫剂，重点防范京郊草丛<strong>蜱虫</strong>、林间马蜂及华北蝮蛇；进山前务必提前下载离线轨迹地图、报备行程并携带哨子与基础急救用品。</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-5 py-3 bg-ivory-100 border-t border-forest-500/15 flex items-center justify-between shrink-0">
+        <button onclick="closeSafetyModal(); openFirstAidModal();" class="text-xs font-semibold text-red-700 hover:text-red-800 underline">
+          查看野生菌/野菜中毒急救指南 →
+        </button>
+        <button onclick="closeSafetyModal()" class="px-4 py-2 rounded-xl bg-forest-700 hover:bg-forest-800 text-white text-xs font-semibold transition">
+          我已知晓
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 中毒急救卡片弹窗 -->
+  <div id="firstAidModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div onclick="closeFirstAidModal()" class="absolute inset-0 bg-slateink-900/65 backdrop-blur-[2px]"></div>
+    <div class="relative max-w-xl w-full bg-ivory-50 rounded-2xl shadow-2xl border-2 border-red-600/60 overflow-hidden max-h-[88dvh] flex flex-col animate-fade-up">
+      <div class="px-5 py-4 bg-red-700 text-white flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2.5">
+          <span class="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center font-black text-sm shrink-0">120</span>
+          <div>
+            <h2 class="text-base font-bold">野生菌 / 野菜中毒紧急救治指南</h2>
+            <p class="text-[11px] text-red-100">黄金救治分秒必争 · 切勿心存侥幸或拖延</p>
+          </div>
+        </div>
+        <button onclick="closeFirstAidModal()" class="p-1.5 rounded-lg hover:bg-white/15 transition" aria-label="关闭急救指南">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto custom-scroll space-y-3.5 text-xs text-slateink-800 leading-relaxed select-text">
+        <div class="rounded-xl bg-red-50 border border-red-500/40 p-3.5">
+          <div class="font-bold text-red-800 text-sm flex items-center gap-1.5">
+            <span>① 立即保留样本并多角度拍照</span>
+          </div>
+          <p class="mt-1">第一时间妥善留存<strong>剩余未吃完的野生菌/植物样本、烹饪残液及呕吐物</strong>，并对菌盖正反面、菌柄基部清晰拍照，随身带至医院，以便临床医生与疾控专家快速鉴定毒素类型、精准施治。</p>
+        </div>
+
+        <div class="rounded-xl bg-red-50 border-2 border-red-600/50 p-3.5">
+          <div class="font-bold text-red-900 text-sm flex items-center gap-1.5">
+            <span>② 立即拨打 120 就医 · 高度警惕致命“假愈期”！</span>
+          </div>
+          <p class="mt-1">一旦出现恶心、呕吐、腹痛、腹泻、头晕、幻觉或麻木等症状，<strong>立即拨打 120 急救电话</strong>前往具备中毒救治能力的医院（如解放军总医院第五医学中心、北京朝阳医院等）。</p>
+          <p class="mt-1.5 font-semibold text-red-800 bg-white/80 rounded-lg p-2 border border-red-300">
+            致命警示：肉褐鳞环柄菇与剧毒鹅膏类中毒后，常在 6–12 小时发病，并在 1–2 天后出现胃肠症状暂时缓解的“假愈期”！此时毒素正悄然造成急性肝肾衰竭，切勿以为痊愈而擅自离院或延误救治！
+          </p>
+        </div>
+
+        <div class="rounded-xl bg-amber-50 border border-amber-500/40 p-3.5">
+          <div class="font-bold text-amber-950 text-sm">③ 向接诊医生如实完整告知 4 项关键信息</div>
+          <ul class="mt-1 list-disc pl-4 space-y-1">
+            <li><strong>食用时间</strong>（距发病的潜伏期长短是判断剧毒肝损害型的重要依据）</li>
+            <li><strong>食用量与烹饪方式</strong>（是否生食、是否同时饮酒——警惕毛头鬼伞双硫仑样反应）</li>
+            <li><strong>采集具体地点</strong>（山区林地还是城区公园绿地，排查是否叠加农药/除草剂中毒）</li>
+            <li><strong>全部同食人员名单</strong>（同食者即使暂未发病也须立即一同接受医学观察）</li>
+          </ul>
+        </div>
+
+        <div class="rounded-xl bg-ivory-100 border border-slateink-700/15 p-3 text-[11px] text-slateink-700">
+          <strong>现场处置注意：</strong>若患者已出现意识模糊、昏迷、抽搐或剧烈呕吐，<strong>严禁强行灌水催吐</strong>，以防呕吐物误吸引起窒息；保持侧卧位畅通气道等待 120 救援。
+        </div>
+      </div>
+
+      <div class="px-5 py-3 bg-ivory-100 border-t border-red-500/20 flex items-center justify-between gap-2 shrink-0">
+        <a href="tel:120" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 002.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 01-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 00-1.091-.852H4.5A2.25 2.25 0 002.25 4.5v2.25z"/>
+          </svg>
+          拨打急救 120
+        </a>
+        <button onclick="closeFirstAidModal()" class="px-4 py-2 rounded-xl bg-white hover:bg-ivory-200 border border-slateink-700/20 text-slateink-800 text-xs font-semibold transition">
+          关闭
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 全局底部常驻警示条 + 中毒急救入口 -->
+  <footer class="fixed bottom-0 left-0 right-0 z-20 glass-dark text-ivory-100 px-3 py-2 flex items-center justify-between gap-2 text-[11px]">
+    <div class="flex items-center gap-2 min-w-0">
+      <span class="px-1.5 py-0.5 rounded bg-amber-500 text-slateink-900 font-bold text-[10px] shrink-0">安全警示</span>
+      <p class="truncate text-ivory-100/90">
+        仅作北京自然生态观察记录，严禁采食不熟悉菌草；城区公园及绿化带定期打药，严禁采挖。
+      </p>
+    </div>
+    <button onclick="openFirstAidModal()"
+      class="sos-pulse shrink-0 px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs flex items-center gap-1.5 transition">
+      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>
+      </svg>
+      <span>中毒急救</span>
+    </button>
+  </footer>
+
+  <!-- Toast 轻提示 -->
+  <div id="toastContainer" class="fixed top-28 left-1/2 -translate-x-1/2 z-[60] pointer-events-none space-y-2"></div>
+
+  <script>
+    /* =========================================================================
+       一、全局常量与北京 9 区视角配置
+       ========================================================================= */
+    const STORAGE_KEY = 'bj_wild_foraging_user_spots_v1';
+    const DISCLAIMER_SESSION_KEY = 'bj_wild_foraging_disclaimer_ok_v1';
+
+    // 默认全北京视角（中心 40.15, 116.40，缩放 9）
+    const DEFAULT_VIEW = { lat: 40.15, lng: 116.40, zoom: 9 };
+
+    // 北京各区县飞跃视角配置
+    const DISTRICT_VIEWS = {
+      all: { lat: 40.15, lng: 116.40, zoom: 9 },
+      '怀柔区': { lat: 40.58, lng: 116.61, zoom: 10.2 },
+      '密云区': { lat: 40.58, lng: 117.04, zoom: 10.2 },
+      '延庆区': { lat: 40.58, lng: 116.25, zoom: 10.6 },
+      '门头沟区': { lat: 39.97, lng: 115.72, zoom: 10.8 },
+      '房山区': { lat: 39.73, lng: 115.80, zoom: 10.8 },
+      '昌平区': { lat: 40.29, lng: 116.32, zoom: 11.2 },
+      '平谷区': { lat: 40.22, lng: 117.13, zoom: 11.2 },
+      '海淀区': { lat: 40.05, lng: 116.21, zoom: 11.5 },
+      '朝阳区': { lat: 40.03, lng: 116.44, zoom: 11.6 }
+    };
+
+    const RISK_META = {
+      edible: {
+        label: '常见可食',
+        short: '可食用',
+        color: '#1B7A4E',
+        badgeClass: 'bg-emerald-50 text-emerald-800 border-emerald-500/35'
+      },
+      caution: {
+        label: '慎食 / 须特殊处理',
+        short: '慎食',
+        color: '#D97706',
+        badgeClass: 'bg-amber-50 text-amber-800 border-amber-500/45'
+      },
+      toxic: {
+        label: '剧毒警示 · 严禁采食',
+        short: '剧毒警示',
+        color: '#DC2626',
+        badgeClass: 'bg-red-50 text-red-700 border-red-500/45'
+      }
+    };
+
+    const CATEGORY_META = {
+      mushroom: { label: '野生菌', badgeClass: 'bg-forest-100 text-forest-800 border-forest-500/25' },
+      plant: { label: '野菜', badgeClass: 'bg-lime-100 text-lime-900 border-lime-600/25' }
+    };
+
+    /* =========================================================================
+       二、内置北京野生菌与野菜完整图鉴数据（涵盖全部要求物种 + 地图联动物种）
+       ========================================================================= */
+    const GUIDE_SPECIES = [
+      {
+        id: 'chanterelle',
+        name: '鸡油菌',
+        aliases: '杏菌、黄丝菌、蛋黄菌',
+        category: 'mushroom',
+        risk: 'edible',
+        svgType: 'chanterelle',
+        regions: '怀柔渤海镇、房山霞云岭、昌平延寿、门头沟浅山阔叶林',
+        months: '6–9 月（雨后 3–5 天高发）',
+        features: {
+          '菌盖': '初扁平后中部下凹呈喇叭或漏斗状，边缘波浪状内卷，鲜杏黄色至蛋黄色，表面干燥光滑。',
+          '菌褶 / 菌管': '非真正的刀片状菌褶，而是钝圆、分叉、彼此交织的“假褶（脉棱）”，显著向下延生至菌柄。',
+          '菌柄（菌环 / 菌托）': '实心，上粗下细，与菌盖同色或略浅；无菌环、无菌托。',
+          '伤变与气味': '菌肉乳白至淡黄，撕开呈鸡胸肉丝状，不变色，具淡雅的干杏仁或熟杏果清香。'
+        },
+        lookalike: {
+          name: '毒喇叭菌 / 发光脐菇（奥尔类脐菇）',
+          diff: '鸡油菌多单生或散生于林地腐殖土上、具钝圆假褶与杏香味；发光脐菇常大簇丛生于腐木桩上，具锋利真菌褶，颜色偏深橙红且气味刺鼻，误食可致剧烈胃肠炎。'
+        }
+      },
+      {
+        id: 'armillaria',
+        name: '榛蘑（蜜环菌）',
+        aliases: '蜜环菌、小鸡炖蘑菇原料',
+        category: 'mushroom',
+        risk: 'edible',
+        svgType: 'armillaria',
+        regions: '怀柔喇叭沟门、门头沟百花山/清水镇、平谷熊儿寨、密云深山林区',
+        months: '7–9 月（高海拔林缘夏末秋初最盛）',
+        features: {
+          '菌盖': '半球形渐平展，蜜黄色至黄褐色，中央色较深，表面覆有细密暗褐色绒毛状小鳞片，湿润时略黏。',
+          '菌褶 / 菌管': '白色至淡肉粉色，略稀，直生至稍延生，成熟后常出现锈褐色斑点。',
+          '菌柄（菌环 / 菌托）': '细长纤维质、基部常相联丛生于榛树/桦树/栎树根际；上部有明显白色至淡黄膜质菌环，无菌托。',
+          '伤变与气味': '菌肉白色略带韧性，不显著变色，有淡淡林木菌香；须彻底煮熟后食用。'
+        },
+        lookalike: {
+          name: '肉褐鳞环柄菇 / 剧毒纹缘盔孢伞',
+          diff: '这是北京最致命的误认组合！榛蘑多丛生于树根且菌盖无同心环状红褐鳞片、孢子印白色；肉褐鳞环柄菇多散生于地面（含公园松柏林下），菌盖有同心环红褐鳞片，菌柄中空且下部有红褐鳞片，含致死鹅膏毒肽！纹缘盔孢伞孢子印呈锈褐色，同样剧毒致死。'
+        }
+      },
+      {
+        id: 'maitake',
+        name: '灰树花（栗蘑）',
+        aliases: '栗蘑、千佛菌、贝叶多孔菌',
+        category: 'mushroom',
+        risk: 'edible',
+        svgType: 'maitake',
+        regions: '昌平延寿镇、怀柔渤海镇、密云北部老龄板栗林与栎树根基',
+        months: '8–10 月（秋凉多雨季）',
+        features: {
+          '菌盖': '由数十至上百片扇形、匙形叠生子实体组成巨大花朵状菌丛，表面灰褐色至深鼠灰色，有放射状细纹。',
+          '菌褶 / 菌管': '无菌褶，菌盖背面为极其细密的纯白色微小菌孔（多孔菌特征），延生至分枝菌柄。',
+          '菌柄（菌环 / 菌托）': '基部粗壮肉质，向上多次分枝连接每一片菌盖；无菌环、无菌托。',
+          '伤变与气味': '菌肉洁白脆嫩，撕裂后不变黑变蓝，散发浓郁板栗木与坚果清香。'
+        },
+        lookalike: {
+          name: '巨多孔菌 / 老化变质木腐菌',
+          diff: '灰树花质地脆嫩、伤面不变黑；巨多孔菌叶片更厚硬，触碰或划伤菌孔面会迅速变为暗褐色至黑色，且味苦涩易引起胃肠不适。同时切勿采食已发黑生霉的老化菌丛。'
+        }
+      },
+      {
+        id: 'lactarius',
+        name: '松乳菇',
+        aliases: '松蘑（俗称）、雁来菌、松树伞',
+        category: 'mushroom',
+        risk: 'edible',
+        svgType: 'lactarius',
+        regions: '延庆千家店镇、密云新城子镇、怀柔油松针阔混交林',
+        months: '8–10 月（深秋霜降前仍可出菇）',
+        features: {
+          '菌盖': '扁半球形至浅漏斗状，胡萝卜橙色至砖橘色，表面有清晰的深浅相间同心环纹，老化或受潮处常泛铜绿色斑块。',
+          '菌褶 / 菌管': '较密、不等长，亮胡萝卜橙色，略向下延生，碰伤后渐变青绿色。',
+          '菌柄（菌环 / 菌托）': '短粗圆柱形，成熟后常中空，表面常带深色小凹坑（窝斑），无菌环、无菌托。',
+          '伤变与气味': '核心特征：折断时流出鲜胡萝卜橙红色乳汁，暴露空气后乳汁与伤口渐变为铜绿色！具清爽松脂菌香。'
+        },
+        lookalike: {
+          name: '毒绒盖乳菇 / 辣味白色乳汁红菇类',
+          diff: '真松乳菇一定生长在松林下，伤后流出鲜橙红色乳汁并转铜绿、口感温和；若折断流出纯白色、浅黄色乳汁，或味极辛辣麻舌、不转绿者，多具胃肠毒性，严禁采食。'
+        }
+      },
+      {
+        id: 'bolete',
+        name: '美味牛肝菌',
+        aliases: '大脚菇、白牛肝',
+        category: 'mushroom',
+        risk: 'edible',
+        svgType: 'bolete',
+        regions: '密云石城镇、怀柔深山、门头沟海拔 600m 以上栎松混交林',
+        months: '7–9 月（主汛期透雨后）',
+        features: {
+          '菌盖': '宽大肥厚呈面包状，浅棕褐色至深栗褐色，表面光滑或微具绒毛，雨后略黏滑。',
+          '菌褶 / 菌管': '无菌褶，菌盖下方为海绵状细密菌管层；幼时纯白色，渐变为淡黄至黄绿色，按压不变蓝。',
+          '菌柄（菌环 / 菌托）': '粗壮肥大常呈棒状或膨大纺锤形，表面上部具清晰细腻的白色网纹；无菌环、无菌托。',
+          '伤变与气味': '菌肉厚实洁白，切开后始终保持白色不变蓝不变黑，具浓郁坚果菌香。'
+        },
+        lookalike: {
+          name: '毒粉牛肝菌 / 红孔网柄牛肝菌（见手青致幻类）',
+          diff: '牢记牛肝菌避毒原则：菌管口鲜红/橘红、或切开瞬间剧烈变蓝变黑、或味极苦涩者极可能含胃肠毒或神经致幻毒素；美味牛肝菌菌管白至淡黄、切面纯白不变蓝，且任何牛肝菌均须彻底熟透。'
+        }
+      },
+      {
+        id: 'morel',
+        name: '羊肚菌',
+        aliases: '羊肚菜、麻子菇',
+        category: 'mushroom',
+        risk: 'caution',
+        svgType: 'morel',
+        regions: '延庆四海镇、怀柔北部、门头沟高海拔林缘草甸与火烧迹地',
+        months: '4–5 月（春季气温回升降雨后）',
+        features: {
+          '菌盖': '圆锥形至卵圆形，表面布满深凹蜂窝状网眼（形似羊肚），灰褐至黄褐色，菌盖边缘与菌柄完全相连。',
+          '菌褶 / 菌管': '无菌褶与菌管，子实层分布于蜂窝凹坑内壁。',
+          '菌柄（菌环 / 菌托）': '圆柱形乳白色，表面有细颗粒或浅纵沟；关键特征：纵切开从菌盖到菌柄内部完全贯通中空！',
+          '伤变与气味': '慎食原因：新鲜生羊肚菌含微量水溶性毒素，严禁生食或凉拌，须焯水并彻底高温煮熟，且部分人群易过敏。'
+        },
+        lookalike: {
+          name: '剧毒鹿花菌（假羊肚菌）',
+          diff: '致命区分！真羊肚菌表面为规则蜂窝凹坑，纵切内部完全中空；剧毒鹿花菌表面像大脑沟回般褶皱翻卷（脑花状）、偏红褐色，纵切内部充满棉絮状实心组织与隔室，含致命鹿花菌素！'
+        }
+      },
+      {
+        id: 'coprinus',
+        name: '毛头鬼伞（野生鸡腿菇）',
+        aliases: '野生鸡腿菇、毛头菌',
+        category: 'mushroom',
+        risk: 'caution',
+        svgType: 'coprinus',
+        regions: '北京各区郊野林缘、田埂草地及公园草坪（城区公园禁采）',
+        months: '5–10 月（雨后成群速生）',
+        features: {
+          '菌盖': '幼时纯白长卵形至圆柱形（像鸡腿），表面覆盖翘起的毛状白色/淡褐色鳞片，顶部略呈淡棕。',
+          '菌褶 / 菌管': '极密、离生；幼时纯白，很快由边缘向内变为粉红、紫黑并自溶滴落黑色墨汁。',
+          '菌柄（菌环 / 菌托）': '细长洁白中空，下部常有一枚可上下滑动的狭小白色膜质菌环，无菌托。',
+          '伤变与气味': '重大慎食警示：含鬼伞素样成分，食用前后 72 小时内严禁饮酒（及含酒精饮品），否则可诱发剧烈面红心悸、恶心呕吐的双硫仑样中毒反应！菌褶已变粉/发黑自溶者严禁食用。'
+        },
+        lookalike: {
+          name: '墨汁鬼伞 / 大青褶伞（幼菇期）',
+          diff: '野生鸡腿菇菌盖细长毛绒且迅速自溶成墨汁；墨汁鬼伞含更高浓度鬼伞素，配酒中毒极剧烈；大青褶伞幼菇呈扁球形且成熟后平展不自溶、菌褶泛青灰，为北京头号致吐毒菌。'
+        }
+      },
+      {
+        id: 'lepiota',
+        name: '肉褐鳞环柄菇',
+        aliases: '小毒伞、红褐鳞环柄菇（北京头号致死小毒菌）',
+        category: 'mushroom',
+        risk: 'toxic',
+        svgType: 'lepiota',
+        regions: '北京全境松柏树下、林缘腐殖土、朝阳/海淀城区公园草坪与绿化带',
+        months: '6–10 月（夏秋雨后极常见）',
+        features: {
+          '菌盖': '体型娇小（直径多仅 2–6 厘米），初半球形后平展，中央微凸呈暗红褐色，四周白色背景上排列同心环状肉褐色至红褐色小鳞片。',
+          '菌褶 / 菌管': '纯白色，较密，离生，不易变色。',
+          '菌柄（菌环 / 菌托）': '细长中空，中上部有易脱落的白色不完整菌环；菌环以下覆盖与菌盖同色的肉褐色鳞片，无菌托。',
+          '伤变与气味': '剧毒致死！含剧毒鹅膏毒肽，仅食几朵即可致急性肝肾坏死；典型“假愈期”极具欺骗性，严禁采摘触碰入口！'
+        },
+        lookalike: {
+          name: '常被误认为榛蘑、野生香菇或草菇',
+          diff: '警惕“个小颜色素就不毒”的误区！肉褐鳞环柄菇散生或小群生于地面（尤喜松柏、雪松、侧柏林下及公园草坪），菌盖有同心肉褐鳞片、菌褶纯白离生、菌柄下部密生红褐鳞片，发现后务必远离并警示同行者。'
+        }
+      },
+      {
+        id: 'chlorophyllum',
+        name: '大青褶伞',
+        aliases: '铅绿褶菇、绿褶菇（北京雨后草坪头号致吐毒菌）',
+        category: 'mushroom',
+        risk: 'toxic',
+        svgType: 'chlorophyllum',
+        regions: '朝阳奥林匹克森林公园、温榆河公园、海淀各公园草坪、小区绿化带与郊野草地',
+        months: '6–9 月（北京雷阵雨后 1–2 天成片爆发）',
+        features: {
+          '菌盖': '大型肉质伞状（直径可达 10–25 厘米），幼时球形，展开后乳白色表面散布褐色至暗褐色翘起大鳞片，中央褐色连续。',
+          '菌褶 / 菌管': '最核心鉴别点：幼时白色，成熟后逐渐变为灰绿色、青灰色或铅绿色！菌褶宽而离生。',
+          '菌柄（菌环 / 菌托）': '粗壮高大（10–20 厘米），近光滑，中上部有一枚肥厚、双层、可上下移动的白色菌环；基部稍膨大，无杯状菌托。',
+          '伤变与气味': '菌肉白色，伤处偶微变淡红褐色；全株含强烈胃肠刺激毒素，误食 0.5–2 小时即剧烈喷射性呕吐、腹痛腹泻，严重可致脱水休克。'
+        },
+        lookalike: {
+          name: '高大环柄菇（可食伞菌） / 野生蘑菇',
+          diff: '大青褶伞是北京城区公园引发群体中毒频率最高的毒菌！它喜长在草坪、花坛和菜地，成熟菌褶呈标志性青灰绿色、菌柄光滑无蛇皮斑纹；凡在公园草坪见到的大型白伞菌，一律按大青褶伞剧毒处置，绝不采食！'
+        }
+      },
+      {
+        id: 'amanita',
+        name: '剧毒鹅膏类',
+        aliases: '致命鹅膏（白毒伞）、灰花纹鹅膏、黄盖鹅膏',
+        category: 'mushroom',
+        risk: 'toxic',
+        svgType: 'amanita',
+        regions: '门头沟斋堂镇、怀柔、房山、密云等阔叶林与针阔混交林下',
+        months: '7–9 月（主汛期高温高湿季）',
+        features: {
+          '菌盖': '呈伞状平展，颜色可为纯白色（致命鹅膏）、深灰带放射状暗丝纹（灰花纹鹅膏）或淡黄褐色，表面光滑或偶留白色膜片。',
+          '菌褶 / 菌管': '纯白色，较密，离生。',
+          '菌柄（菌环 / 菌托）': '致命保命口诀“头上戴帽、腰间系裙、脚上穿靴”：菌柄中上部有白色下垂膜质菌环（裙），菌柄最基部常埋于腐叶中，具有明显的杯状或球囊状菌托（靴）！',
+          '伤变与气味': '极高致死率！含鹅膏毒肽与鬼笔毒肽，耐高温水煮不破坏，存在危险“假愈期”，占我国毒菌致死案例绝大多数！'
+        },
+        lookalike: {
+          name: '常被误认为白蘑菇、口蘑、草菇或白罗伞',
+          diff: '野外辨识切记拨开基部落叶查看是否有“菌托（靴）”！凡同时带有菌盖、菌环和基部菌托的野生菌一律剧毒远离；即使部分菌环因雨冲脱落，基部菌托痕迹仍是铁证。'
+        }
+      },
+      {
+        id: 'shepherdspurse',
+        name: '荠菜',
+        aliases: '护生草、地菜、清明菜',
+        category: 'plant',
+        risk: 'edible',
+        svgType: 'shepherdspurse',
+        regions: '海淀苏家坨浅山林缘、昌平/怀柔田埂山坡（城区公园绿地禁采）',
+        months: '3–5 月（早春嫩叶期）',
+        features: {
+          '叶片形态': '基生叶呈莲座状贴地平铺，羽状深裂或大头羽状分裂（叶缘锯齿不规则），叶片较薄、表面偶有细毛。',
+          '茎秆特征': '抽薹后花茎直立纤细，分枝少，茎生叶箭形抱茎；根部细长白色，具特有清香。',
+          '花色与揉碎气味': '总状花序顶生，开极小的纯白色 4 瓣十字形花朵，结果后形成标志性的倒三角形（爱心形）扁平小角果；揉碎有清淡荠菜甜香，无辛辣臭味。'
+        },
+        lookalike: {
+          name: '独行菜 / 泥胡菜 / 喷药绿地荠菜',
+          diff: '泥胡菜叶背密被灰白色绵毛、花为紫红色，口感苦涩；独行菜果实近圆形而非爱心三角形。更重要的是：北京城区公园、路边绿化带荠菜极易富集除草剂与重金属，仅限自然观察严禁采食！'
+        }
+      },
+      {
+        id: 'dandelion',
+        name: '蒲公英',
+        aliases: '婆婆丁、黄花地丁',
+        category: 'plant',
+        risk: 'edible',
+        svgType: 'dandelion',
+        regions: '北京各区向阳山坡、浅山草地、朝阳温榆河公园（公园仅限观察）',
+        months: '3–5 月（春嫩叶与花期）',
+        features: {
+          '叶片形态': '全部基生呈莲座状，叶片倒披针形，边缘具有明显向叶基方向倒钩的锯齿裂片（形似狮牙）。',
+          '茎秆特征': '无地上分枝茎，花葶直接从根颈抽出，单生中空管状，折断花茎和叶片均流出浓稠白色乳汁。',
+          '花色与揉碎气味': '单朵明黄色舌状头状花序顶生，谢后形成洁白绒球状冠毛；揉碎具微苦清草气。'
+        },
+        lookalike: {
+          name: '苦苣菜 / 猫儿菊 / 飞廉等菊科杂草',
+          diff: '真蒲公英花葶中空无叶且单头顶生；苦苣菜与苦荬菜有明显带叶地上直立茎且多分枝开花。虽多数菊科相近种无剧毒，但仍须避免误采喷洒除草剂的公园与农田边缘植株。'
+        }
+      },
+      {
+        id: 'orychophragmus',
+        name: '二月兰',
+        aliases: '诸葛菜、二月蓝',
+        category: 'plant',
+        risk: 'edible',
+        svgType: 'orychophragmus',
+        regions: '朝阳温榆河公园、奥森林下、海淀西山及京郊各河谷林缘（公园仅限观察）',
+        months: '3–5 月（北京春季标志性紫花海）',
+        features: {
+          '叶片形态': '下部叶片大头羽状分裂，上部茎生叶心形或耳状基部明显抱茎，叶缘有不整齐钝锯齿，质地脆嫩。',
+          '茎秆特征': '直立草本，高 20–50 厘米，茎单一或上部分枝，表面光滑无毛、略带白粉。',
+          '花色与揉碎气味': '十字花科典型 4 瓣淡紫色至蓝紫色花朵（少数白色变异），花瓣有细脉纹；揉碎带清爽十字花科青菜味（略似萝卜叶）。'
+        },
+        lookalike: {
+          name: '紫花地丁 / 公园景观观赏二月兰',
+          diff: '二月兰为北京春季重要生态景观植物，朝阳温榆河、奥森等市政绿地大面积人工播撒并定期管护打药，严禁采摘破坏花海与误食农残；即便郊野观察也应留给传粉昆虫，切勿连根拔除。'
+        }
+      },
+      {
+        id: 'allium',
+        name: '野蒜（薤白）',
+        aliases: '小根蒜、山蒜、薤白',
+        category: 'plant',
+        risk: 'edible',
+        svgType: 'allium',
+        regions: '海淀苏家坨浅山林缘、昌平、怀柔、房山向阳山坡草丛',
+        months: '3–5 月（早春萌发，秋末亦可见）',
+        features: {
+          '叶片形态': '细长线形或半圆柱状中空（或具浅沟），浓绿色，表面光滑略带白粉，每株常生 2–5 片细叶。',
+          '茎秆特征': '地下具洁白卵球形小鳞茎（形似迷你独头蒜），外被灰白色或淡褐色膜质外皮，须根生于鳞茎盘底部。',
+          '花色与揉碎气味': '核心辨识金标准：揉碎叶片或切开地下鳞茎，立刻散发极其浓郁纯正的葱蒜辛辣味！初夏抽薹开淡紫红色小伞形花序（常杂生珠芽）。'
+        },
+        lookalike: {
+          name: '毒水仙 / 石蒜 / 铃兰 / 绵枣儿（剧毒鳞茎植物）',
+          diff: '极其危险的误食陷阱！石蒜、水仙、铃兰等也有地下鳞茎与狭长绿叶，但揉碎后完全没有葱蒜辛辣味，反而带青草腥味或粘液，含剧毒石蒜碱等生物碱，误食可致剧烈呕吐、休克甚至心脏骤停！牢记：无浓烈葱蒜味绝对不是野蒜！'
+        }
+      },
+      {
+        id: 'toxicplant',
+        name: '毒芹 / 商陆（剧毒植物警示）',
+        aliases: '野芹菜杀手（毒芹）、野萝卜杀手（美洲商陆）',
+        category: 'plant',
+        risk: 'toxic',
+        svgType: 'toxicplant',
+        regions: '北京河沟湿地水边（毒芹）、京郊林缘荒地与公园灌丛边（商陆）',
+        months: '4–10 月（春嫩期最易误采）',
+        features: {
+          '叶片形态': '毒芹为 2–3 回羽状复叶，小叶披针形具尖锐锯齿，酷似水芹菜；商陆为大型椭圆状卵形单叶，全缘无锯齿，互生。',
+          '茎秆特征': '毒芹茎中空有纵棱，下部常带紫红色斑纹，根状茎粗大且纵切有横隔室；商陆茎粗壮肉质，常呈鲜艳紫红色，根部肥大形似白萝卜/人参。',
+          '花色与揉碎气味': '毒芹开白色复伞形小花，揉碎散发刺鼻难闻的鼠尿样臭气或怪味（而非水芹清香）；商陆结紫黑色扁球形浆果串，全株有毒（根与果尤毒）。'
+        },
+        lookalike: {
+          name: '毒芹 vs 野水芹；商陆 vs 野生萝卜/人参/嫩叶野菜',
+          diff: '高致死警示！① 野水芹揉碎具清香芹菜味、茎绿无紫斑、无横隔根茎；毒芹具刺鼻恶臭、含剧毒毒芹毒素，误食数克即可引发剧烈抽搐与呼吸麻痹！② 商陆紫红茎、肥大根部切勿当作野生药材或萝卜煲汤，误食可致剧烈呕吐、心律失常与神经麻痹。'
+        }
+      }
+    ];
+
+    /* =========================================================================
+       三、内置 14 条覆盖北京 9 区县的模拟观察点位（含野生菌、野菜与城区警示）
+       ========================================================================= */
+    const BUILTIN_SPOTS = [
+      {
+        id: 'spot-huairou-1',
+        name: '鸡油菌',
+        guideId: 'chanterelle',
+        category: 'mushroom',
+        risk: 'edible',
+        district: '怀柔区',
+        location: '渤海镇板栗林北坡',
+        lat: 40.4126,
+        lng: 116.5482,
+        isBlurred: true,
+        isUrbanPark: false,
+        observeOnly: false,
+        month: 8,
+        habitats: ['板栗林'],
+        habitatDesc: '海拔约 420m 老龄板栗林阴坡，厚腐殖层及苔藓缝隙中散生。',
+        notes: '8月中旬连阴雨后第4天观察到二十余朵杏黄色子实体，清香明显。周边多为村民承包栗园，请沿公共山道观察，切勿翻越围栏。',
+        keywords: '渤海镇 怀柔 栗子林 鸡油菌',
+        createdAt: '2026-08-16'
+      },
+      {
+        id: 'spot-huairou-2',
+        name: '榛蘑（蜜环菌）',
+        guideId: 'armillaria',
+        category: 'mushroom',
+        risk: 'edible',
+        district: '怀柔区',
+        location: '喇叭沟门满族乡白桦林外缘',
+        lat: 40.9465,
+        lng: 116.6128,
+        isBlurred: true,
+        isUrbanPark: false,
+        observeOnly: false,
+        month: 8,
+        habitats: ['白桦杂木林', '栎树林'],
+        habitatDesc: '高海拔白桦与蒙古栎混交林外缘，倒木及树桩基部成簇丛生。',
+        notes: '位于景区缓冲带以外公共林缘步道旁。核心自然保护区严禁进入采挖，仅作生态摄影记录；注意与剧毒肉褐鳞环柄菇严格区分。',
+        keywords: '喇叭沟门 怀柔 白桦林 榛蘑 蜜环菌',
+        createdAt: '2026-08-24'
+      },
+      {
+        id: 'spot-miyun-1',
+        name: '美味牛肝菌',
+        guideId: 'bolete',
+        category: 'mushroom',
+        risk: 'edible',
+        district: '密云区',
+        location: '石城镇山谷次生林',
+        lat: 40.5784,
+        lng: 116.7985,
+        isBlurred: true,
+        isUrbanPark: false,
+        observeOnly: false,
+        month: 8,
+        habitats: ['栎树林', '白桦杂木林'],
+        habitatDesc: '云蒙山东麓山谷次生阔叶林下，半阴湿沙壤土落叶层。',
+        notes: '大雨转晴后 3 天出现，菌盖厚实、菌管洁白淡黄不变蓝。沟谷路段手机信号弱，主汛期严防山洪落石。',
+        keywords: '石城镇 密云 牛肝菌 美味牛肝菌 山谷次生林',
+        createdAt: '2026-08-19'
+      },
+      {
+        id: 'spot-miyun-2',
+        name: '松乳菇',
+        guideId: 'lactarius',
+        category: 'mushroom',
+        risk: 'edible',
+        district: '密云区',
+        location: '新城子镇周边针阔混交林',
+        lat: 40.6652,
+        lng: 117.3420,
+        isBlurred: true,
+        isUrbanPark: false,
+        observeOnly: false,
+        month: 9,
+        habitats: ['油松林', '白桦杂木林'],
+        habitatDesc: '雾灵山外围针阔混交林松针落叶垫层中，呈小群散布。',
+        notes: '9 月中旬清晨湿度大时发现，菌盖具清晰橙红同心环纹，轻触伤处渗橙色乳汁后转铜绿。切勿擅入雾灵山保护区核心区。',
+        keywords: '新城子镇 密云 松乳菇 松蘑 针阔混交林',
+        createdAt: '2026-09-12'
+      },
+      {
+        id: 'spot-yanqing-1',
+        name: '春季羊肚菌',
+        guideId: 'morel',
+        category: 'mushroom',
+        risk: 'caution',
+        district: '延庆区',
+        location: '四海镇林缘草甸',
+        lat: 40.5318,
+        lng: 116.3785,
+        isBlurred: true,
+        isUrbanPark: false,
+        observeOnly: false,
+        month: 5,
+        habitats: ['白桦杂木林', '栎树林'],
+        habitatDesc: '海拔 700m 浅沟林缘草甸与灌木交界处，湿润腐殖土。',
+        notes: '慎食提醒：羊肚菌生食含微毒，严禁生吃或凉拌，须彻底熟透；同时务必纵切确认完全中空，严防误认剧毒实心“鹿花菌”。5月仍处北京防火期，严禁带火种进山。',
+        keywords: '四海镇 延庆 羊肚菌 春季 林缘草甸',
+        createdAt: '2026-05-04'
+      },
+      {
+        id: 'spot-yanqing-2',
+        name: '松乳菇',
+        guideId: 'lactarius',
+        category: 'mushroom',
+        risk: 'edible',
+        district: '延庆区',
+        location: '千家店镇油松林坡地',
+        lat: 40.6958,
+        lng: 116.3315,
+        isBlurred: true,
+        isUrbanPark: false,
+        observeOnly: false,
+        month: 10,
+        habitats: ['油松林'],
+        habitatDesc: '百里山水画廊周边纯油松林厚松针层，阴坡背风沟谷。',
+        notes: '深秋 10 月初秋雨后成片发生，低温下虫蛀少、环纹鲜明。深秋昼夜温差大，进山请做好保暖并防范枯草丛蜱虫。',
+        keywords: '千家店镇 延庆 油松林 松乳菇 深秋',
+        createdAt: '2026-10-06'
+      },
+      {
+        id: 'spot-mentougou-1',
+        name: '榛蘑（蜜环菌）',
+        guideId: 'armillaria',
+        category: 'mushroom',
+        risk: 'edible',
+        district: '门头沟区',
+        location: '清水镇 / 百花山周边高海拔林缘',
+        lat: 39.9685,
+        lng: 115.5682,
+        isBlurred: true,
+        isUrbanPark: false,
+        observeOnly: false,
+        month: 8,
+        habitats: ['白桦杂木林'],
+        habitatDesc: '海拔 1200m 以上高海拔杂木林缘湿润树根旁，密集成丛。',
+        notes: '百花山自然保护区核心区严禁采挖，该点位为外围村道林缘自然观察记录。门头沟深山部分路段无信号，须结伴并关注汛期天气预警。',
+        keywords: '清水镇 百花山 门头沟 榛蘑 高海拔林缘',
+        createdAt: '2026-08-21'
+      },
+      {
+        id: 'spot-mentougou-2',
+        name: '剧毒鹅膏类（毒鹅膏警示）',
+        guideId: 'amanita',
+        category: 'mushroom',
+        risk: 'toxic',
+        district: '门头沟区',
+        location: '斋堂镇阔叶林沟谷',
+        lat: 39.9742,
+        lng: 115.6915,
+        isBlurred: true,
+        isUrbanPark: false,
+        observeOnly: true,
+        month: 8,
+        habitats: ['栎树林'],
+        habitatDesc: '栎树为主的阴湿阔叶林落叶层，单生数株灰白至淡灰褐色伞菌。',
+        notes: '剧毒警示点！现场清楚观察到“菌盖+膜质菌环+基部球囊状菌托（帽裙靴）”完整特征。切勿采摘触碰入口，已标记提醒驴友与附近居民远离。',
+        keywords: '斋堂镇 门头沟 毒鹅膏 剧毒鹅膏 阔叶林 剧毒',
+        createdAt: '2026-08-14'
+      },
+      {
+        id: 'spot-fangshan-1',
+        name: '鸡油菌',
+        guideId: 'chanterelle',
+        category: 'mushroom',
+        risk: 'edible',
+        district: '房山区',
+        location: '霞云岭乡栎树混交林',
+        lat: 39.7385,
+        lng: 115.7248,
+        isBlurred: true,
+        isUrbanPark: false,
+        observeOnly: false,
+        month: 6,
+        habitats: ['栎树林'],
+        habitatDesc: '108 国道外侧山地栎树混交林腐殖层，初夏透雨后率先出菇。',
+        notes: '6 月下旬京郊首场透雨后 4 天观察到多处幼嫩鸡油菌，假褶脉棱典型。山坡碎石较多、灌丛密布，穿长袖长裤防蜱虫与华北蝮蛇。',
+        keywords: '霞云岭乡 房山 栎树林 鸡油菌 初夏',
+        createdAt: '2026-06-26'
+      },
+      {
+        id: 'spot-changping-1',
+        name: '灰树花（栗蘑）',
+        guideId: 'maitake',
+        category: 'mushroom',
+        risk: 'edible',
+        district: '昌平区',
+        location: '延寿镇老板栗林沟道',
+        lat: 40.3418,
+        lng: 116.3645,
+        isBlurred: true,
+        isUrbanPark: false,
+        observeOnly: false,
+        month: 9,
+        habitats: ['板栗林', '栎树林'],
+        habitatDesc: '老龄板栗树与栎树基部树根腐殖土处，呈灰褐色花瓣状丛生。',
+        notes: '延寿镇板栗林多属村民个人承包，且夏季可能喷药防虫，严禁擅闯私家栗园，仅在公共林道外缘拍摄记录。',
+        keywords: '延寿镇 昌平 板栗林 灰树花 栗蘑',
+        createdAt: '2026-09-10'
+      },
+      {
+        id: 'spot-pinggu-1',
+        name: '榛蘑（蜜环菌）',
+        guideId: 'armillaria',
+        category: 'mushroom',
+        risk: 'edible',
+        district: '平谷区',
+        location: '熊儿寨乡山坡杂木林',
+        lat: 40.2515,
+        lng: 117.1632,
+        isBlurred: true,
+        isUrbanPark: false,
+        observeOnly: false,
+        month: 9,
+        habitats: ['白桦杂木林'],
+        habitatDesc: '北部山地杂木次生林阴坡枯木桩周围，小簇群生。',
+        notes: '9 月初秋雨后出菇集中，菌环明显、菌盖具细密褐色小鳞片。注意防范灌木丛野蜂与果园边界。',
+        keywords: '熊儿寨乡 平谷 杂木林 榛蘑',
+        createdAt: '2026-09-03'
+      },
+      {
+        id: 'spot-haidian-1',
+        name: '春季野蒜 / 荠菜',
+        guideId: 'allium',
+        category: 'plant',
+        risk: 'edible',
+        district: '海淀区',
+        location: '苏家坨镇浅山林缘',
+        lat: 40.0885,
+        lng: 116.1215,
+        isBlurred: true,
+        isUrbanPark: false,
+        observeOnly: false,
+        month: 4,
+        habitats: ['板栗林', '白桦杂木林'],
+        habitatDesc: '西山浅山向阳坡地与果林外侧田埂，早春土壤返潮处成片萌发。',
+        notes: '4 月初野蒜与莲座状荠菜长势正好。提醒：分辨野蒜务必揉叶闻浓烈葱蒜味，谨防与石蒜/毒水仙混淆；周边多为西山樱桃栗子承包园，严禁进入果园并警惕农残。',
+        keywords: '苏家坨 海淀 野蒜 薤白 荠菜 浅山林缘 春季野菜',
+        createdAt: '2026-04-08'
+      },
+      {
+        id: 'spot-chaoyang-1',
+        name: '大青褶伞 / 肉褐鳞环柄菇（剧毒警示）',
+        guideId: 'chlorophyllum',
+        category: 'mushroom',
+        risk: 'toxic',
+        district: '朝阳区',
+        location: '奥林匹克森林公园（南/北园草坪与松柏下）',
+        lat: 40.0185,
+        lng: 116.3918,
+        isBlurred: false,
+        isUrbanPark: true,
+        observeOnly: true,
+        month: 7,
+        habitats: ['公园草坪与河道'],
+        habitatDesc: '城区人工浇灌草坪、木屑覆盖花境及油松/侧柏树冠下。',
+        notes: '【仅限自然观察】北京夏秋大雨后 1–2 天，奥森草坪高频爆发致吐毒菌“大青褶伞”，松柏树下亦偶见致命“肉褐鳞环柄菇”。市政绿地定期打药且严禁采挖，请看护好儿童与宠物切勿误触误食！',
+        keywords: '奥森 奥林匹克森林公园 朝阳 大青褶伞 肉褐鳞环柄菇 剧毒 公园草坪',
+        createdAt: '2026-07-28'
+      },
+      {
+        id: 'spot-chaoyang-2',
+        name: '春季二月兰 / 蒲公英',
+        guideId: 'orychophragmus',
+        category: 'plant',
+        risk: 'edible',
+        district: '朝阳区',
+        location: '温榆河公园河道绿地',
+        lat: 40.0725,
+        lng: 116.4628,
+        isBlurred: false,
+        isUrbanPark: true,
+        observeOnly: true,
+        month: 4,
+        habitats: ['公园草坪与河道'],
+        habitatDesc: '河道湿润绿地林下与景观草坡，4 月盛开大片淡紫色二月兰与金黄蒲公英。',
+        notes: '【仅限自然观察】虽为常见植物，但温榆河公园属市政管护绿地，定期喷洒除草剂与杀虫剂且明确禁止采挖野菜。建议携带相机文明赏花、记录自然物候。',
+        keywords: '温榆河公园 朝阳 二月兰 蒲公英 河道绿地 野菜 仅限自然观察',
+        createdAt: '2026-04-14'
+      }
+    ];
+
+    /* =========================================================================
+       四、应用运行状态
+       ========================================================================= */
+    const state = {
+      userSpots: [],
+      filters: {
+        category: 'all',
+        district: 'all',
+        keyword: '',
+        risk: 'all',
+        season: 'all',
+        habitat: 'all',
+        guideSpeciesId: null,
+        guideSpeciesName: ''
+      },
+      guideFilters: {
+        category: 'all',
+        risk: 'all'
+      },
+      mapReady: false,
+      baseMapType: 'vector',
+      selectedSpotId: null,
+      isPickingLocation: false,
+      pickedLatLng: { lat: DEFAULT_VIEW.lat, lng: DEFAULT_VIEW.lng },
+      uploadedPhotoBase64: '',
+      legendExpanded: true
+    };
+
+    // 腾讯地图 GL 实例及图层引用（严格使用 TMap 命名空间）
+    let tmap = null;
+    let markerClusterLayer = null;
+    let singleMarkerLayer = null;
+    let clusterBadgeLayer = null;
+    let pickerMarkerLayer = null;
+    let markerStyleCache = {};
+    let clusterStyleCache = {};
+    let clusterSyncTimer = null;
+
+    /* =========================================================================
+       五、Canvas 矢量图标生成（供 TMap.MultiMarker 使用，100% 兼容 WebGL）
+       ========================================================================= */
+    function createMarkerPinDataUrl(category, risk) {
+      const colorMap = {
+        edible: { main: '#1B7A4E', dark: '#115134', ring: '#A7F3D0' },
+        caution: { main: '#D97706', dark: '#92400E', ring: '#FDE68A' },
+        toxic: { main: '#DC2626', dark: '#7F1D1D', ring: '#FECACA' }
+      };
+      const palette = colorMap[risk] || colorMap.edible;
+      const canvas = document.createElement('canvas');
+      canvas.width = 76;
+      canvas.height = 92;
+      const ctx = canvas.getContext('2d');
+
+      // 底部微弱投影
+      ctx.beginPath();
+      ctx.ellipse(38, 86, 13, 4.5, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(15, 25, 20, 0.24)';
+      ctx.fill();
+
+      // 水滴形外框
+      ctx.beginPath();
+      ctx.moveTo(38, 84);
+      ctx.bezierCurveTo(16, 62, 10, 48, 10, 34);
+      ctx.arc(38, 34, 28, Math.PI, 0, false);
+      ctx.bezierCurveTo(66, 48, 60, 62, 38, 84);
+      ctx.closePath();
+      ctx.fillStyle = palette.main;
+      ctx.fill();
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = '#FDFCF8';
+      ctx.stroke();
+
+      // 内圈底色
+      ctx.beginPath();
+      ctx.arc(38, 34, 20, 0, Math.PI * 2);
+      ctx.fillStyle = palette.dark;
+      ctx.fill();
+
+      // 绘制内部物种图形（蘑菇 vs 嫩叶）
+      ctx.fillStyle = '#FDFCF8';
+      if (category === 'mushroom') {
+        // 菌盖
+        ctx.beginPath();
+        ctx.moveTo(22, 35);
+        ctx.bezierCurveTo(22, 21, 54, 21, 54, 35);
+        ctx.closePath();
+        ctx.fill();
+        // 菌柄（兼容全版本浏览器的圆角路径）
+        ctx.beginPath();
+        ctx.moveTo(33.5, 34);
+        ctx.lineTo(42.5, 34);
+        ctx.lineTo(42.5, 43);
+        ctx.quadraticCurveTo(42.5, 47, 38, 47);
+        ctx.quadraticCurveTo(33.5, 47, 33.5, 43);
+        ctx.closePath();
+        ctx.fill();
+        // 菌盖小斑点
+        ctx.fillStyle = palette.main;
+        ctx.beginPath();
+        ctx.arc(32, 28.5, 2.3, 0, Math.PI * 2);
+        ctx.arc(43, 27, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // 嫩叶轮廓
+        ctx.beginPath();
+        ctx.moveTo(27, 45);
+        ctx.quadraticCurveTo(24, 24, 49, 22);
+        ctx.quadraticCurveTo(49, 44, 27, 45);
+        ctx.closePath();
+        ctx.fill();
+        // 叶脉
+        ctx.strokeStyle = palette.dark;
+        ctx.lineWidth = 2.4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(27, 45);
+        ctx.quadraticCurveTo(36, 35, 44, 27);
+        ctx.stroke();
+      }
+
+      // 剧毒警示右上角感叹号徽章
+      if (risk === 'toxic') {
+        ctx.beginPath();
+        ctx.arc(59, 16, 11, 0, Math.PI * 2);
+        ctx.fillStyle = '#FEF2F2';
+        ctx.fill();
+        ctx.lineWidth = 2.4;
+        ctx.strokeStyle = '#DC2626';
+        ctx.stroke();
+        ctx.fillStyle = '#DC2626';
+        ctx.font = 'bold 15px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('!', 59, 16.5);
+      }
+
+      return canvas.toDataURL('image/png');
+    }
+
+    function createPickerPinDataUrl() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 80;
+      canvas.height = 96;
+      const ctx = canvas.getContext('2d');
+
+      ctx.beginPath();
+      ctx.arc(40, 84, 12, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(217, 119, 6, 0.25)';
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(40, 84);
+      ctx.bezierCurveTo(18, 60, 12, 46, 12, 34);
+      ctx.arc(40, 34, 28, Math.PI, 0, false);
+      ctx.bezierCurveTo(68, 46, 62, 60, 40, 84);
+      ctx.closePath();
+      ctx.fillStyle = '#D97706';
+      ctx.fill();
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.stroke();
+
+      // 十字准星
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(40, 34, 11, 0, Math.PI * 2);
+      ctx.moveTo(40, 18); ctx.lineTo(40, 26);
+      ctx.moveTo(40, 42); ctx.lineTo(40, 50);
+      ctx.moveTo(24, 34); ctx.lineTo(32, 34);
+      ctx.moveTo(48, 34); ctx.lineTo(56, 34);
+      ctx.stroke();
+
+      return canvas.toDataURL('image/png');
+    }
+
+    function createClusterBadgeDataUrl(count, hasToxic, hasCaution) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 92;
+      canvas.height = 92;
+      const ctx = canvas.getContext('2d');
+
+      // 外围柔光环
+      ctx.beginPath();
+      ctx.arc(46, 46, 41, 0, Math.PI * 2);
+      ctx.fillStyle = hasToxic ? 'rgba(220, 38, 38, 0.20)' : 'rgba(27, 67, 50, 0.22)';
+      ctx.fill();
+
+      // 主圆
+      ctx.beginPath();
+      ctx.arc(46, 46, 32, 0, Math.PI * 2);
+      ctx.fillStyle = '#1B4332';
+      ctx.fill();
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#FDFCF8';
+      ctx.stroke();
+
+      // 聚合数字
+      ctx.fillStyle = '#FDFCF8';
+      ctx.font = 'bold 28px "PingFang SC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(count > 99 ? '99+' : String(count), 46, 47);
+
+      // 若聚合内包含剧毒或慎食点位，右上角标注警示点
+      if (hasToxic || hasCaution) {
+        ctx.beginPath();
+        ctx.arc(71, 22, 11, 0, Math.PI * 2);
+        ctx.fillStyle = hasToxic ? '#DC2626' : '#D97706';
+        ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = '#FDFCF8';
+        ctx.stroke();
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = 'bold 14px sans-serif';
+        ctx.fillText('!', 71, 22.5);
+      }
+
+      return canvas.toDataURL('image/png');
+    }
+
+    function buildSingleMarkerStyles() {
+      const styles = {};
+      ['mushroom', 'plant'].forEach((cat) => {
+        ['edible', 'caution', 'toxic'].forEach((risk) => {
+          const key = `${cat}_${risk}`;
+          styles[key] = new TMap.MarkerStyle({
+            width: 38,
+            height: 46,
+            anchor: { x: 19, y: 44 },
+            src: createMarkerPinDataUrl(cat, risk)
+          });
+        });
+      });
+      return styles;
+    }
+
+    /* =========================================================================
+       六、图鉴自定义矢量 SVG 配图渲染器（无外部图片 URL 依赖）
+       ========================================================================= */
+    function renderSpeciesSVG(svgType, risk) {
+      const bgMap = {
+        edible: 'from-emerald-50 to-forest-100/70',
+        caution: 'from-amber-50 to-orange-100/70',
+        toxic: 'from-red-50 to-rose-100/80'
+      };
+      const bgCls = bgMap[risk] || bgMap.edible;
+      let inner = '';
+
+      switch (svgType) {
+        case 'chanterelle':
+          inner = `
+            <ellipse cx="60" cy="96" rx="34" ry="7" fill="#D5C7A3" opacity="0.5"/>
+            <path d="M51 54 C52 68 50 84 48 92 C54 96 66 96 72 92 C70 84 68 68 69 54 Z" fill="#F2B830"/>
+            <path d="M22 44 C24 30 40 34 60 36 C80 34 96 30 98 44 C94 56 78 60 60 62 C42 60 26 56 22 44 Z" fill="#F6C945"/>
+            <path d="M28 40 C42 46 78 46 92 40 C84 52 36 52 28 40 Z" fill="#DF9E1D"/>
+            <path d="M35 53 L49 70 M46 56 L55 75 M60 58 L60 79 M74 56 L65 75 M85 53 L71 70" stroke="#C98212" stroke-width="2" stroke-linecap="round" opacity="0.65"/>`;
+          break;
+        case 'armillaria':
+          inner = `
+            <ellipse cx="60" cy="98" rx="38" ry="6" fill="#C4B59A" opacity="0.55"/>
+            <path d="M40 94 Q38 66 36 52" stroke="#E5D3B3" stroke-width="7" stroke-linecap="round"/>
+            <path d="M60 95 Q60 62 60 44" stroke="#EAD9BC" stroke-width="9" stroke-linecap="round"/>
+            <path d="M80 94 Q82 68 84 56" stroke="#DFC9A4" stroke-width="7" stroke-linecap="round"/>
+            <ellipse cx="60" cy="59" rx="9" ry="3" fill="#FFFDF8" stroke="#C8A97E" stroke-width="1.5"/>
+            <path d="M20 52 C20 38 52 38 52 52 Z" fill="#B98245"/>
+            <path d="M39 45 C39 24 81 24 81 45 Z" fill="#C98E49"/>
+            <path d="M68 56 C68 43 99 43 99 56 Z" fill="#AE763A"/>
+            <circle cx="56" cy="34" r="2.2" fill="#6F441E"/><circle cx="64" cy="32" r="2.5" fill="#6F441E"/><circle cx="60" cy="38" r="2" fill="#6F441E"/>
+            <circle cx="35" cy="45" r="1.8" fill="#6F441E"/><circle cx="83" cy="49" r="1.8" fill="#6F441E"/>`;
+          break;
+        case 'maitake':
+          inner = `
+            <ellipse cx="60" cy="96" rx="38" ry="7" fill="#C5BEB0" opacity="0.5"/>
+            <path d="M44 92 C44 78 52 72 60 72 C68 72 76 78 76 92 Z" fill="#F1EFE9"/>
+            <path d="M22 72 C18 54 34 46 52 58 C44 74 30 78 22 72 Z" fill="#8C8378"/>
+            <path d="M98 72 C102 54 86 46 68 58 C76 74 90 78 98 72 Z" fill="#7D756B"/>
+            <path d="M28 56 C26 36 46 30 60 46 C50 62 34 64 28 56 Z" fill="#9E958A"/>
+            <path d="M92 56 C94 36 74 30 60 46 C70 62 86 64 92 56 Z" fill="#90877C"/>
+            <path d="M40 44 C42 24 78 24 80 44 C70 54 50 54 40 44 Z" fill="#ABA296"/>
+            <path d="M32 66 C48 76 72 76 88 66" stroke="#FAF8F4" stroke-width="4" stroke-linecap="round"/>`;
+          break;
+        case 'lactarius':
+          inner = `
+            <ellipse cx="60" cy="96" rx="34" ry="6" fill="#CBB89D" opacity="0.5"/>
+            <rect x="49" y="54" width="22" height="39" rx="9" fill="#E68A47"/>
+            <ellipse cx="56" cy="70" rx="2.5" ry="3.5" fill="#C66A2B" opacity="0.65"/>
+            <ellipse cx="64" cy="79" rx="2.2" ry="3" fill="#C66A2B" opacity="0.65"/>
+            <path d="M18 46 C22 28 98 28 102 46 C96 58 80 60 60 58 C40 60 24 58 18 46 Z" fill="#E97E32"/>
+            <ellipse cx="60" cy="40" rx="31" ry="8" fill="none" stroke="#BA5619" stroke-width="2.5" opacity="0.65"/>
+            <ellipse cx="60" cy="40" rx="18" ry="4.5" fill="none" stroke="#BA5619" stroke-width="2" opacity="0.65"/>
+            <circle cx="84" cy="49" r="5" fill="#4F9D69" opacity="0.78"/>
+            <circle cx="38" cy="54" r="3.5" fill="#F97316"/>`;
+          break;
+        case 'bolete':
+          inner = `
+            <ellipse cx="60" cy="98" rx="36" ry="6" fill="#C7B99F" opacity="0.5"/>
+            <path d="M44 52 C40 68 38 86 46 95 C55 98 65 98 74 95 C82 86 80 68 76 52 Z" fill="#EFE6D5"/>
+            <path d="M47 58 L54 66 L61 58 L68 66 L73 59" stroke="#C5B397" stroke-width="1.5" fill="none"/>
+            <path d="M46 67 L55 75 L64 67 L74 74" stroke="#C5B397" stroke-width="1.3" fill="none"/>
+            <ellipse cx="60" cy="54" rx="34" ry="8" fill="#E7D88A"/>
+            <path d="M22 52 C22 20 98 20 98 52 C82 57 38 57 22 52 Z" fill="#8C532C"/>
+            <path d="M32 36 C44 26 76 26 88 36" stroke="#A86B3E" stroke-width="3" stroke-linecap="round" fill="none" opacity="0.6"/>`;
+          break;
+        case 'morel':
+          inner = `
+            <ellipse cx="60" cy="98" rx="28" ry="6" fill="#C5B99E" opacity="0.5"/>
+            <path d="M49 66 L46 94 C54 97 66 97 74 94 L71 66 Z" fill="#F2E8D5"/>
+            <path d="M36 68 C34 40 48 18 60 16 C72 18 86 40 84 68 C74 72 46 72 36 68 Z" fill="#7D5A38"/>
+            <g fill="#4E351F">
+              <ellipse cx="52" cy="34" rx="4.5" ry="6"/><ellipse cx="66" cy="33" rx="4.5" ry="6"/>
+              <ellipse cx="46" cy="48" rx="5" ry="6.5"/><ellipse cx="60" cy="47" rx="5" ry="6.5"/><ellipse cx="74" cy="48" rx="5" ry="6.5"/>
+              <ellipse cx="49" cy="61" rx="5" ry="5"/><ellipse cx="63" cy="61" rx="5" ry="5"/><ellipse cx="75" cy="60" rx="4" ry="4.5"/>
+            </g>`;
+          break;
+        case 'coprinus':
+          inner = `
+            <ellipse cx="60" cy="98" rx="28" ry="6" fill="#C4C4BC" opacity="0.5"/>
+            <rect x="54" y="64" width="12" height="31" rx="5" fill="#F7F7F2" stroke="#D4D2C7" stroke-width="1.5"/>
+            <ellipse cx="60" cy="79" rx="9" ry="2.8" fill="#FFFFFF" stroke="#B6B3A5" stroke-width="1.5"/>
+            <path d="M42 68 C40 34 48 16 60 16 C72 16 80 34 78 68 Z" fill="#FAF9F5" stroke="#D5D2C6" stroke-width="1.5"/>
+            <path d="M41 64 C52 69 68 69 79 64 L78 70 C67 74 53 74 42 70 Z" fill="#3B3B3B"/>
+            <path d="M54 20 C58 17 62 17 66 20 L64 26 L56 26 Z" fill="#C4A57B"/>
+            <path d="M48 34 L54 38 M65 35 L72 38 M46 49 L53 52 M66 49 L73 53" stroke="#C8B9A0" stroke-width="2" stroke-linecap="round"/>`;
+          break;
+        case 'lepiota':
+          inner = `
+            <circle cx="60" cy="56" r="44" fill="#FEE2E2" opacity="0.65"/>
+            <ellipse cx="60" cy="96" rx="26" ry="5" fill="#CFA9A2" opacity="0.5"/>
+            <rect x="55" y="50" width="10" height="44" rx="4" fill="#F5EDE6" stroke="#C7A69B" stroke-width="1.2"/>
+            <circle cx="58" cy="74" r="1.8" fill="#9E4A36"/><circle cx="62" cy="80" r="1.8" fill="#9E4A36"/><circle cx="58" cy="86" r="1.6" fill="#9E4A36"/>
+            <ellipse cx="60" cy="63" rx="8" ry="2.4" fill="#FFFFFF" stroke="#B98778" stroke-width="1.3"/>
+            <path d="M26 51 C28 32 92 32 94 51 C78 55 42 55 26 51 Z" fill="#F9F4EF" stroke="#C79E92" stroke-width="1.5"/>
+            <ellipse cx="60" cy="39" rx="11" ry="4.5" fill="#9B3E2B"/>
+            <circle cx="43" cy="44" r="2.8" fill="#A64B37"/><circle cx="77" cy="44" r="2.8" fill="#A64B37"/>
+            <circle cx="34" cy="48" r="2.2" fill="#A64B37"/><circle cx="51" cy="47" r="2.4" fill="#A64B37"/>
+            <circle cx="69" cy="47" r="2.4" fill="#A64B37"/><circle cx="85" cy="48" r="2.2" fill="#A64B37"/>
+            <circle cx="96" cy="22" r="11" fill="#DC2626"/><text x="96" y="26.5" text-anchor="middle" fill="#FFF" font-size="14" font-weight="bold">!</text>`;
+          break;
+        case 'chlorophyllum':
+          inner = `
+            <circle cx="60" cy="56" r="44" fill="#FEE2E2" opacity="0.6"/>
+            <ellipse cx="60" cy="98" rx="30" ry="5" fill="#C7B6A8" opacity="0.5"/>
+            <path d="M55 48 L53 94 C56 97 64 97 67 94 L65 48 Z" fill="#F6F3EC" stroke="#CFC7B8" stroke-width="1.3"/>
+            <ellipse cx="60" cy="64" rx="10" ry="3.5" fill="#FFFFFF" stroke="#BDB5A4" stroke-width="1.5"/>
+            <ellipse cx="60" cy="48" rx="36" ry="7" fill="#7D9B84"/>
+            <path d="M18 47 C22 25 98 25 102 47 C80 43 40 43 18 47 Z" fill="#FBF9F4" stroke="#D2C8B8" stroke-width="1.5"/>
+            <ellipse cx="60" cy="31" rx="13" ry="4" fill="#926A46"/>
+            <path d="M35 38 L42 36 L40 41 Z M78 36 L85 38 L80 41 Z M49 40 L55 39 L53 43 Z M66 39 L72 40 L68 43 Z" fill="#9E7652"/>
+            <circle cx="96" cy="22" r="11" fill="#DC2626"/><text x="96" y="26.5" text-anchor="middle" fill="#FFF" font-size="14" font-weight="bold">!</text>`;
+          break;
+        case 'amanita':
+          inner = `
+            <circle cx="60" cy="56" r="45" fill="#FEE2E2" opacity="0.7"/>
+            <path d="M48 80 C44 96 52 102 60 102 C68 102 76 96 72 80 C68 85 52 85 48 80 Z" fill="#FFFFFF" stroke="#DC2626" stroke-width="2"/>
+            <rect x="55" y="45" width="10" height="45" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1.2"/>
+            <path d="M51 58 L69 58 L72 67 L48 67 Z" fill="#FFFFFF" stroke="#DC2626" stroke-width="1.6"/>
+            <path d="M22 46 C24 22 96 22 98 46 C78 49 42 49 22 46 Z" fill="#FFFFFF" stroke="#9CA3AF" stroke-width="1.6"/>
+            <text x="14" y="34" fill="#B91C1C" font-size="9.5" font-weight="bold">帽</text>
+            <text x="76" y="66" fill="#B91C1C" font-size="9.5" font-weight="bold">裙</text>
+            <text x="77" y="96" fill="#B91C1C" font-size="9.5" font-weight="bold">靴</text>
+            <circle cx="96" cy="22" r="11" fill="#DC2626"/><text x="96" y="26.5" text-anchor="middle" fill="#FFF" font-size="14" font-weight="bold">!</text>`;
+          break;
+        case 'shepherdspurse':
+          inner = `
+            <path d="M60 94 L60 24" stroke="#3D7A52" stroke-width="3" stroke-linecap="round"/>
+            <path d="M60 88 C42 88 28 80 22 70 C36 70 46 76 60 82 Z" fill="#4F9666"/>
+            <path d="M60 88 C78 88 92 80 98 70 C84 70 74 76 60 82 Z" fill="#3D7A52"/>
+            <path d="M60 76 C45 72 34 62 32 52 C44 56 52 64 60 70 Z" fill="#5CA773"/>
+            <path d="M60 76 C75 72 86 62 88 52 C76 56 68 64 60 70 Z" fill="#498E5F"/>
+            <path d="M60 52 L48 45 M60 44 L72 37" stroke="#3D7A52" stroke-width="2"/>
+            <path d="M48 45 L42 38 L52 38 Z" fill="#6BB880"/><path d="M72 37 L68 30 L78 30 Z" fill="#6BB880"/>
+            <circle cx="56" cy="24" r="4" fill="#FFFFFF" stroke="#A7D7B5"/><circle cx="64" cy="24" r="4" fill="#FFFFFF" stroke="#A7D7B5"/>
+            <circle cx="60" cy="20" r="4" fill="#FFFFFF" stroke="#A7D7B5"/><circle cx="60" cy="28" r="4" fill="#FFFFFF" stroke="#A7D7B5"/>
+            <circle cx="60" cy="24" r="2.2" fill="#FACC15"/>`;
+          break;
+        case 'dandelion':
+          inner = `
+            <path d="M60 94 L60 46" stroke="#4D8A54" stroke-width="4" stroke-linecap="round"/>
+            <path d="M60 92 L36 86 L42 78 L24 72 L40 68 L34 60 L58 76 Z" fill="#3D7A49"/>
+            <path d="M60 92 L84 86 L78 78 L96 72 L80 68 L86 60 L62 76 Z" fill="#4F945B"/>
+            <circle cx="60" cy="36" r="18" fill="#FACC15"/>
+            <circle cx="60" cy="36" r="13" fill="#F59E0B" opacity="0.6"/>
+            <circle cx="60" cy="36" r="7" fill="#FEF08A"/>
+            <circle cx="88" cy="32" r="10" fill="#FFFFFF" opacity="0.85" stroke="#CBD5E1" stroke-dasharray="2 2"/>
+            <path d="M66 90 Q80 62 88 42" stroke="#6FA374" stroke-width="2" fill="none"/>`;
+          break;
+        case 'orychophragmus':
+          inner = `
+            <path d="M60 96 L60 36" stroke="#3F7C54" stroke-width="3.5" stroke-linecap="round"/>
+            <path d="M60 80 C40 78 32 66 36 58 C46 60 55 68 60 74 Z" fill="#4C9062"/>
+            <path d="M60 76 C80 74 88 62 84 54 C74 56 65 64 60 70 Z" fill="#3C7A50"/>
+            <g transform="translate(60,34)">
+              <ellipse cx="0" cy="-14" rx="8" ry="12" fill="#9D7CE8"/>
+              <ellipse cx="0" cy="14" rx="8" ry="12" fill="#8B68DF"/>
+              <ellipse cx="-14" cy="0" rx="12" ry="8" fill="#A98BF0"/>
+              <ellipse cx="14" cy="0" rx="12" ry="8" fill="#9370E4"/>
+              <circle cx="0" cy="0" r="4.5" fill="#FDE047"/>
+            </g>`;
+          break;
+        case 'allium':
+          inner = `
+            <ellipse cx="60" cy="83" rx="14" ry="13" fill="#FAF8F2" stroke="#D5CCB8" stroke-width="2"/>
+            <path d="M52 95 L49 102 M57 96 L56 103 M63 96 L64 103 M68 95 L71 102" stroke="#C5B99E" stroke-width="1.8" stroke-linecap="round"/>
+            <path d="M57 72 Q46 42 32 22" stroke="#2F7A4D" stroke-width="4" stroke-linecap="round" fill="none"/>
+            <path d="M60 70 Q58 40 60 16" stroke="#3B915E" stroke-width="4.5" stroke-linecap="round" fill="none"/>
+            <path d="M63 72 Q74 44 86 24" stroke="#2A6E45" stroke-width="4" stroke-linecap="round" fill="none"/>
+            <circle cx="60" cy="18" r="5" fill="#E9D5FF" stroke="#A855F7" stroke-width="1.5"/>`;
+          break;
+        case 'toxicplant':
+        default:
+          inner = `
+            <circle cx="60" cy="56" r="44" fill="#FEE2E2" opacity="0.7"/>
+            <path d="M60 96 L60 36" stroke="#881337" stroke-width="5" stroke-linecap="round"/>
+            <path d="M60 78 C42 74 30 62 32 52 C44 54 54 64 60 72 Z" fill="#4D7C55"/>
+            <path d="M60 72 C78 68 90 56 88 46 C76 48 66 58 60 66 Z" fill="#3F6B47"/>
+            <circle cx="52" cy="34" r="6" fill="#4C1D95"/><circle cx="68" cy="34" r="6" fill="#5B21B6"/>
+            <circle cx="60" cy="25" r="6" fill="#4C1D95"/><circle cx="60" cy="40" r="6" fill="#6D28D9"/>
+            <circle cx="96" cy="22" r="11" fill="#DC2626"/><text x="96" y="26.5" text-anchor="middle" fill="#FFF" font-size="14" font-weight="bold">!</text>`;
+          break;
+      }
+
+      return `
+        <div class="w-full h-full rounded-xl bg-gradient-to-br ${bgCls} border border-forest-500/10 flex items-center justify-center overflow-hidden">
+          <svg viewBox="0 0 120 112" class="w-full h-full max-w-[118px] max-h-[110px]" aria-hidden="true">${inner}</svg>
+        </div>
+      `;
+    }
+
+    /* =========================================================================
+       七、数据存取与筛选核心逻辑
+       ========================================================================= */
+    function loadUserSpots() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (e) {
+        console.warn('读取本地上报数据失败:', e);
+        return [];
+      }
+    }
+
+    function saveUserSpots() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.userSpots));
+        return true;
+      } catch (e) {
+        showToast('本地存储空间不足，请尝试不传照片或删除部分历史记录后重试', 'error');
+        return false;
+      }
+    }
+
+    function getAllSpots() {
+      return [...state.userSpots, ...BUILTIN_SPOTS];
+    }
+
+    function matchSeason(month, seasonKey) {
+      const m = Number(month);
+      if (seasonKey === 'all') return true;
+      if (seasonKey === 'spring') return m >= 3 && m <= 5;
+      if (seasonKey === 'early-summer') return m === 6;
+      if (seasonKey === 'flood') return m >= 7 && m <= 9;
+      if (seasonKey === 'autumn') return m === 10;
+      return true;
+    }
+
+    function getSeasonLabel(month) {
+      const m = Number(month);
+      if (m >= 3 && m <= 5) return '春季野菜期';
+      if (m === 6) return '初夏出菇期';
+      if (m >= 7 && m <= 9) return '主汛期采菌季';
+      if (m === 10) return '深秋松林季';
+      return '冬春防火期';
+    }
+
+    function spotMatchesGuideSpecies(spot, speciesId) {
+      if (!speciesId) return true;
+      if (spot.guideId === speciesId) return true;
+      const g = GUIDE_SPECIES.find((item) => item.id === speciesId);
+      if (!g) return false;
+      const blob = `${spot.name} ${spot.keywords || ''}`.toLowerCase();
+      const baseName = g.name.split('（')[0].toLowerCase();
+      if (blob.includes(baseName)) return true;
+      // 兼容合写点位（如“春季野蒜/荠菜”、“大青褶伞/肉褐鳞环柄菇”、“二月兰/蒲公英”）
+      const aliases = g.aliases.split(/[、，,]/).map((s) => s.trim().toLowerCase()).filter((s) => s.length >= 2);
+      return aliases.some((a) => blob.includes(a));
+    }
+
+    function getFilteredSpots() {
+      const f = state.filters;
+      const kw = f.keyword.trim().toLowerCase();
+      return getAllSpots().filter((spot) => {
+        if (f.category !== 'all' && spot.category !== f.category) return false;
+        if (f.district !== 'all' && spot.district !== f.district) return false;
+        if (f.risk !== 'all' && spot.risk !== f.risk) return false;
+        if (f.season !== 'all' && !matchSeason(spot.month, f.season)) return false;
+        if (f.habitat !== 'all' && !(spot.habitats || []).includes(f.habitat)) return false;
+        if (f.guideSpeciesId && !spotMatchesGuideSpecies(spot, f.guideSpeciesId)) return false;
+        if (kw) {
+          const searchBlob = [
+            spot.name,
+            spot.district,
+            spot.location,
+            (spot.habitats || []).join(' '),
+            spot.habitatDesc || '',
+            spot.keywords || ''
+          ].join(' ').toLowerCase();
+          if (!searchBlob.includes(kw)) return false;
+        }
+        return true;
+      });
+    }
+
+    function isUrbanComplianceSpot(spot) {
+      return spot.district === '朝阳区' || Boolean(spot.isUrbanPark);
+    }
+
+    /* =========================================================================
+       八、坐标 ±500 米隐私偏移与 Canvas 图片压缩逻辑
+       ========================================================================= */
+    /**
+     * 对经纬度执行约 ±500 米随机偏移（250m–500m 环形随机），保护私密野生点位
+     * 北京纬度（~40°N）下 1°纬度 ≈ 111km，1°经度 ≈ 111km * cos(lat)
+     */
+    function applyPrivacyOffset(lat, lng) {
+      const radiusMeters = 250 + Math.random() * 250; // 250m ~ 500m 随机距离
+      const angle = Math.random() * Math.PI * 2;
+      const deltaLat = (radiusMeters * Math.sin(angle)) / 111000;
+      const cosLat = Math.max(0.2, Math.cos((lat * Math.PI) / 180));
+      const deltaLng = (radiusMeters * Math.cos(angle)) / (111000 * cosLat);
+      return {
+        lat: Number((lat + deltaLat).toFixed(6)),
+        lng: Number((lng + deltaLng).toFixed(6))
+      };
+    }
+
+    /**
+     * 通过 Canvas 将上传图片等比压缩至最大宽度 600px、JPEG 质量 0.7 后转 Base64
+     */
+    function compressImageToBase64(file, maxWidth = 600, quality = 0.7) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('读取图片文件失败'));
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('图片解析失败，请更换 JPG/PNG 格式'));
+          img.onload = () => {
+            const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+            const targetW = Math.max(1, Math.round(img.width * scale));
+            const targetH = Math.max(1, Math.round(img.height * scale));
+            const canvas = document.createElement('canvas');
+            canvas.width = targetW;
+            canvas.height = targetH;
+            const ctx = canvas.getContext('2d');
+            // 填充浅白背景，防止透明 PNG 转 JPEG 后发黑
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(0, 0, targetW, targetH);
+            ctx.drawImage(img, 0, 0, targetW, targetH);
+            const dataUrl = canvas.toDataURL('image/jpeg', quality);
+            const approxBytes = Math.round(((dataUrl.length - 'data:image/jpeg;base64,'.length) * 3) / 4);
+            resolve({ dataUrl, width: targetW, height: targetH, approxBytes });
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    /* =========================================================================
+       九、腾讯地图 JavaScript API GL 初始化与点聚合渲染（严格使用 TMap）
+       ========================================================================= */
+    function initTencentMap() {
+      const fallbackEl = document.getElementById('mapFallbackOverlay');
+      if (window.__tmapScriptError || typeof window.TMap === 'undefined' || !TMap.Map) {
+        showMapFallback('未检测到 TMap 对象，可能因网络受限、离线打开或腾讯地图 API 脚本加载失败。');
+        return;
+      }
+
+      try {
+        fallbackEl.classList.add('hidden');
+        tmap = new TMap.Map('mapContainer', {
+          center: new TMap.LatLng(DEFAULT_VIEW.lat, DEFAULT_VIEW.lng),
+          zoom: DEFAULT_VIEW.zoom,
+          viewMode: '2D',
+          showControl: false
+        });
+
+        markerStyleCache = buildSingleMarkerStyles();
+
+        // 1. 单个未聚合点位图层（TMap.MultiMarker）
+        singleMarkerLayer = new TMap.MultiMarker({
+          id: 'single-spot-markers',
+          map: tmap,
+          styles: markerStyleCache,
+          geometries: []
+        });
+
+        singleMarkerLayer.on('click', (evt) => {
+          if (state.isPickingLocation) return;
+          const spotId = evt && evt.geometry && evt.geometry.properties && evt.geometry.properties.spotId;
+          if (spotId) {
+            openSpotDetail(spotId, true);
+          }
+        });
+
+        // 2. 自定义聚合气泡图层（TMap.MultiMarker）
+        clusterBadgeLayer = new TMap.MultiMarker({
+          id: 'cluster-badge-markers',
+          map: tmap,
+          styles: {
+            cluster_default: new TMap.MarkerStyle({
+              width: 46,
+              height: 46,
+              anchor: { x: 23, y: 23 },
+              src: createClusterBadgeDataUrl(2, false, false)
+            })
+          },
+          geometries: []
+        });
+
+        clusterBadgeLayer.on('click', (evt) => {
+          if (state.isPickingLocation) return;
+          const props = evt && evt.geometry && evt.geometry.properties;
+          if (!props) return;
+          const curZoom = tmap.getZoom();
+          if (curZoom < 14.5) {
+            tmap.easeTo(
+              {
+                center: new TMap.LatLng(props.centerLat, props.centerLng),
+                zoom: Math.min(Math.max(curZoom + 2.4, 11.2), 15.2)
+              },
+              { duration: 550 }
+            );
+          } else {
+            openSpotListDrawer(props.spotIds);
+          }
+        });
+
+        // 3. 点聚合引擎图层（TMap.MarkerCluster）
+        markerClusterLayer = new TMap.MarkerCluster({
+          id: 'beijing-spot-cluster',
+          map: tmap,
+          enableDefaultStyle: false,
+          minimumClusterSize: 2,
+          gridSize: 76,
+          maxZoom: 13.5,
+          zoomOnClick: false,
+          geometries: []
+        });
+
+        markerClusterLayer.on('cluster_changed', () => {
+          syncClusterRender();
+        });
+
+        // 4. 上报选点标记图层（TMap.MultiMarker）
+        pickerMarkerLayer = new TMap.MultiMarker({
+          id: 'report-picker-marker',
+          map: tmap,
+          styles: {
+            picker: new TMap.MarkerStyle({
+              width: 40,
+              height: 48,
+              anchor: { x: 20, y: 44 },
+              src: createPickerPinDataUrl()
+            })
+          },
+          geometries: []
+        });
+
+        // 5. 地图点击事件（用于选点模式拾取经纬度）
+        tmap.on('click', (evt) => {
+          if (!state.isPickingLocation || !evt || !evt.latLng) return;
+          const lat = typeof evt.latLng.getLat === 'function' ? evt.latLng.getLat() : evt.latLng.lat;
+          const lng = typeof evt.latLng.getLng === 'function' ? evt.latLng.getLng() : evt.latLng.lng;
+          setPickedLocation(lat, lng);
+          showToast('已更新选点坐标，点击“展开上报表单”继续填写', 'info');
+        });
+
+        // 监测底图是否正常渲染（如 file:// 或 Key 鉴权受限提醒）
+        let tilesLoaded = false;
+        tmap.on('tilesloaded', () => {
+          tilesLoaded = true;
+          fallbackEl.classList.add('hidden');
+        });
+
+        state.mapReady = true;
+        refreshMapAndUI();
+
+        setTimeout(() => {
+          const mapEl = document.getElementById('mapContainer');
+          const hasCanvas = mapEl && mapEl.querySelector('canvas');
+          if (!tilesLoaded && (!hasCanvas || window.location.protocol === 'file:')) {
+            showMapFallback(
+              window.location.protocol === 'file:'
+                ? '检测到当前通过本地 file:// 协议直接打开，腾讯地图 Key 鉴权可能受阻，请使用本地 HTTP 服务启动。'
+                : '腾讯地图瓦片未能按时返回，请检查网络连接或腾讯地图 Key 域名白名单配置。'
+            );
+          }
+        }, 5500);
+      } catch (err) {
+        console.error('初始化腾讯地图失败:', err);
+        showMapFallback(`地图初始化异常：${err.message || '请检查网络与 Key 授权状态'}`);
+      }
+    }
+
+    function showMapFallback(reason) {
+      const el = document.getElementById('mapFallbackOverlay');
+      const reasonEl = document.getElementById('mapFallbackReason');
+      if (reason && reasonEl) reasonEl.textContent = reason;
+      if (el) el.classList.remove('hidden');
+    }
+
+    function retryMapInit() {
+      if (tmap && typeof tmap.destroy === 'function') {
+        try { tmap.destroy(); } catch (e) {}
+        tmap = null;
+      }
+      initTencentMap();
+    }
+
+    /**
+     * 将 TMap.MarkerCluster 聚合结果同步渲染到单点与聚合气泡两个 TMap.MultiMarker 图层
+     */
+    function syncClusterRender() {
+      if (!state.mapReady || !markerClusterLayer || !singleMarkerLayer || !clusterBadgeLayer) return;
+      const clusters = markerClusterLayer.getClusters() || [];
+      const singleGeos = [];
+      const clusterGeos = [];
+      let stylesNeedUpdate = false;
+
+      clusters.forEach((cluster, idx) => {
+        const items = cluster.geometries || [];
+        if (items.length === 0) return;
+
+        if (items.length === 1) {
+          const item = items[0];
+          const spot = item.properties && item.properties.spot;
+          if (!spot) return;
+          const styleId = `${spot.category}_${spot.risk}`;
+          singleGeos.push({
+            id: spot.id,
+            styleId: markerStyleCache[styleId] ? styleId : 'mushroom_edible',
+            position: item.position,
+            properties: { spotId: spot.id }
+          });
+        } else {
+          const count = items.length;
+          const hasToxic = items.some((g) => g.properties && g.properties.spot && g.properties.spot.risk === 'toxic');
+          const hasCaution = items.some((g) => g.properties && g.properties.spot && g.properties.spot.risk === 'caution');
+          const styleKey = `c_${count}_${hasToxic ? 't' : (hasCaution ? 'c' : 'e')}`;
+          if (!clusterStyleCache[styleKey]) {
+            clusterStyleCache[styleKey] = new TMap.MarkerStyle({
+              width: 46,
+              height: 46,
+              anchor: { x: 23, y: 23 },
+              src: createClusterBadgeDataUrl(count, hasToxic, hasCaution)
+            });
+            stylesNeedUpdate = true;
+          }
+          const centerPos = cluster.center || items[0].position;
+          const cLat = typeof centerPos.getLat === 'function' ? centerPos.getLat() : centerPos.lat;
+          const cLng = typeof centerPos.getLng === 'function' ? centerPos.getLng() : centerPos.lng;
+          clusterGeos.push({
+            id: `cluster-${idx}-${count}`,
+            styleId: styleKey,
+            position: centerPos,
+            properties: {
+              count,
+              centerLat: cLat,
+              centerLng: cLng,
+              spotIds: items.map((g) => g.properties && g.properties.spot && g.properties.spot.id).filter(Boolean)
+            }
+          });
+        }
+      });
+
+      if (stylesNeedUpdate && typeof clusterBadgeLayer.setStyles === 'function') {
+        clusterBadgeLayer.setStyles({ ...clusterStyleCache });
+      }
+      singleMarkerLayer.setGeometries(singleGeos);
+      clusterBadgeLayer.setGeometries(clusterGeos);
+    }
+
+    function updateMapMarkers(filteredSpots) {
+      if (!state.mapReady || !markerClusterLayer) return;
+      const geometries = filteredSpots.map((spot) => ({
+        id: spot.id,
+        position: new TMap.LatLng(spot.lat, spot.lng),
+        properties: { spot }
+      }));
+
+      if (geometries.length === 0) {
+        markerClusterLayer.setGeometries([]);
+        singleMarkerLayer.setGeometries([]);
+        clusterBadgeLayer.setGeometries([]);
+        return;
+      }
+
+      markerClusterLayer.setGeometries(geometries);
+      clearTimeout(clusterSyncTimer);
+      clusterSyncTimer = setTimeout(syncClusterRender, 90);
+    }
+
+    function switchBaseMap(type) {
+      state.baseMapType = type;
+      const vecBtn = document.getElementById('btnVectorMap');
+      const satBtn = document.getElementById('btnSatelliteMap');
+      if (type === 'satellite') {
+        satBtn.className = 'px-2.5 py-1.5 rounded-xl bg-forest-700 text-white transition';
+        vecBtn.className = 'px-2.5 py-1.5 rounded-xl text-slateink-800 hover:bg-forest-50 transition';
+      } else {
+        vecBtn.className = 'px-2.5 py-1.5 rounded-xl bg-forest-700 text-white transition';
+        satBtn.className = 'px-2.5 py-1.5 rounded-xl text-slateink-800 hover:bg-forest-50 transition';
+      }
+
+      if (state.mapReady && tmap) {
+        try {
+          tmap.setBaseMap({ type: type === 'satellite' ? 'satellite' : 'vector' });
+          showToast(type === 'satellite' ? '已切换至卫星影像（便于辨认山沟与林线）' : '已切换至标准矢量地图', 'info');
+        } catch (e) {
+          console.warn('切换底图异常:', e);
+        }
+      }
+    }
+
+    function flyToLatLng(lat, lng, zoom, duration = 650) {
+      if (!state.mapReady || !tmap) return;
+      tmap.easeTo(
+        {
+          center: new TMap.LatLng(lat, lng),
+          zoom
+        },
+        { duration }
+      );
+    }
+
+    function resetMapView() {
+      document.getElementById('districtSelect').value = 'all';
+      state.filters.district = 'all';
+      refreshMapAndUI();
+      flyToLatLng(DEFAULT_VIEW.lat, DEFAULT_VIEW.lng, DEFAULT_VIEW.zoom, 700);
+    }
+
+    /* =========================================================================
+       十、筛选与界面联动控制
+       ========================================================================= */
+    function refreshMapAndUI() {
+      const allSpots = getAllSpots();
+      document.getElementById('countAll').textContent = allSpots.length;
+      document.getElementById('countMushroom').textContent = allSpots.filter((s) => s.category === 'mushroom').length;
+      document.getElementById('countPlant').textContent = allSpots.filter((s) => s.category === 'plant').length;
+
+      const filtered = getFilteredSpots();
+      document.getElementById('filteredSummary').textContent = `显示 ${filtered.length} / ${allSpots.length} 处点位`;
+
+      const f = state.filters;
+      const hasActiveFilter =
+        f.category !== 'all' ||
+        f.district !== 'all' ||
+        f.keyword.trim() !== '' ||
+        f.risk !== 'all' ||
+        f.season !== 'all' ||
+        f.habitat !== 'all' ||
+        Boolean(f.guideSpeciesId);
+
+      document.getElementById('resetFiltersBtn').classList.toggle('hidden', !hasActiveFilter);
+
+      const guideBadge = document.getElementById('guideLinkBadge');
+      if (f.guideSpeciesId) {
+        guideBadge.classList.remove('hidden');
+        guideBadge.classList.add('inline-flex');
+        document.getElementById('guideLinkText').textContent = `图鉴联动：${f.guideSpeciesName}`;
+      } else {
+        guideBadge.classList.add('hidden');
+        guideBadge.classList.remove('inline-flex');
+      }
+
+      updateMapMarkers(filtered);
+
+      if (!document.getElementById('spotListDrawer').classList.contains('hidden')) {
+        renderSpotListItems(filtered);
+      }
+    }
+
+    function setCategory(cat) {
+      state.filters.category = cat;
+      document.querySelectorAll('.cat-tab').forEach((btn) => {
+        const active = btn.dataset.cat === cat;
+        btn.className = active
+          ? 'cat-tab px-2.5 py-1.5 rounded-lg transition bg-forest-700 text-white shadow-sm'
+          : 'cat-tab px-2.5 py-1.5 rounded-lg transition text-slateink-700 hover:text-forest-800';
+      });
+      refreshMapAndUI();
+    }
+
+    function onDistrictChange(district) {
+      state.filters.district = district;
+      refreshMapAndUI();
+      const target = DISTRICT_VIEWS[district] || DISTRICT_VIEWS.all;
+      flyToLatLng(target.lat, target.lng, target.zoom, 750);
+    }
+
+    function onSearchInput(val) {
+      state.filters.keyword = val;
+      document.getElementById('clearSearchBtn').classList.toggle('hidden', !val.trim());
+      refreshMapAndUI();
+    }
+
+    function clearSearch() {
+      document.getElementById('searchInput').value = '';
+      onSearchInput('');
+    }
+
+    function setRiskFilter(risk) {
+      state.filters.risk = risk;
+      document.querySelectorAll('.risk-pill').forEach((btn) => {
+        const isActive = btn.dataset.risk === risk;
+        if (isActive) {
+          const activeBg =
+            risk === 'edible' ? 'bg-emerald-700 text-white border-emerald-700' :
+            risk === 'caution' ? 'bg-amber-600 text-white border-amber-600' :
+            risk === 'toxic' ? 'bg-red-600 text-white border-red-600' :
+            'bg-forest-700 text-white';
+          btn.className = `risk-pill px-2 py-1 rounded-lg font-medium flex items-center gap-1 transition ${activeBg}`;
+        } else {
+          const inactive =
+            btn.dataset.risk === 'edible' ? 'bg-white/80 hover:bg-emerald-50 text-emerald-800 border border-emerald-600/20' :
+            btn.dataset.risk === 'caution' ? 'bg-white/80 hover:bg-amber-50 text-amber-800 border border-amber-600/25' :
+            btn.dataset.risk === 'toxic' ? 'bg-white/80 hover:bg-red-50 text-red-700 border border-red-600/25' :
+            'bg-white/80 hover:bg-forest-50 text-slateink-800 border border-forest-500/15';
+          btn.className = `risk-pill px-2 py-1 rounded-lg font-medium flex items-center gap-1 transition ${inactive}`;
+        }
+      });
+      refreshMapAndUI();
+    }
+
+    function setSeasonFilter(season) {
+      state.filters.season = season;
+      document.querySelectorAll('.season-pill').forEach((btn) => {
+        const active = btn.dataset.season === season;
+        btn.className = active
+          ? 'season-pill px-2 py-1 rounded-lg font-medium bg-forest-700 text-white transition'
+          : 'season-pill px-2 py-1 rounded-lg font-medium bg-white/80 hover:bg-forest-50 text-slateink-800 border border-forest-500/15 transition';
+      });
+      refreshMapAndUI();
+    }
+
+    function setHabitatFilter(habitat) {
+      state.filters.habitat = habitat;
+      refreshMapAndUI();
+    }
+
+    function clearGuideSpeciesFilter() {
+      state.filters.guideSpeciesId = null;
+      state.filters.guideSpeciesName = '';
+      refreshMapAndUI();
+    }
+
+    function resetAllFilters() {
+      state.filters = {
+        category: 'all',
+        district: 'all',
+        keyword: '',
+        risk: 'all',
+        season: 'all',
+        habitat: 'all',
+        guideSpeciesId: null,
+        guideSpeciesName: ''
+      };
+      document.getElementById('districtSelect').value = 'all';
+      document.getElementById('searchInput').value = '';
+      document.getElementById('clearSearchBtn').classList.add('hidden');
+      document.getElementById('habitatSelect').value = 'all';
+      setCategory('all');
+      setRiskFilter('all');
+      setSeasonFilter('all');
+      flyToLatLng(DEFAULT_VIEW.lat, DEFAULT_VIEW.lng, DEFAULT_VIEW.zoom, 650);
+    }
+
+    function toggleFilterBar() {
+      const bar = document.getElementById('filterBar');
+      bar.classList.toggle('hidden');
+      bar.classList.toggle('flex');
+    }
+
+    function toggleLegend() {
+      state.legendExpanded = !state.legendExpanded;
+      document.getElementById('legendCard').classList.toggle('hidden', !state.legendExpanded);
+      document.getElementById('legendExpandBtn').classList.toggle('hidden', state.legendExpanded);
+    }
+
+    /* =========================================================================
+       十一、点位详情卡片与点位列表抽屉
+       ========================================================================= */
+    function openSpotDetail(spotId, panToSpot = false) {
+      const spot = getAllSpots().find((s) => s.id === spotId);
+      if (!spot) return;
+      state.selectedSpotId = spotId;
+
+      if (panToSpot) {
+        const targetZoom = tmap ? Math.max(tmap.getZoom(), 12.2) : 12.2;
+        flyToLatLng(spot.lat, spot.lng, targetZoom, 550);
+      }
+
+      const riskInfo = RISK_META[spot.risk] || RISK_META.edible;
+      const catInfo = CATEGORY_META[spot.category] || CATEGORY_META.mushroom;
+      const urbanAlert = isUrbanComplianceSpot(spot);
+      const linkedGuide = GUIDE_SPECIES.find((g) => g.id === spot.guideId) ||
+        GUIDE_SPECIES.find((g) => spotMatchesGuideSpecies(spot, g.id));
+      const isUserSpot = state.userSpots.some((u) => u.id === spot.id);
+
+      const coordText = `${Number(spot.lat).toFixed(5)}, ${Number(spot.lng).toFixed(5)}`;
+
+      const html = `
+        ${urbanAlert ? `
+          <div class="px-4 py-2.5 bg-amber-600 text-white text-xs font-bold flex items-center gap-2 shrink-0">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/>
+            </svg>
+            <span>城市自然观察点 · 严禁采食（市政绿地定期打药/禁采）</span>
+          </div>
+        ` : ''}
+
+        ${spot.risk === 'toxic' ? `
+          <div class="px-4 py-2.5 bg-red-600 text-white text-xs font-bold flex items-center justify-between gap-2 shrink-0">
+            <span class="flex items-center gap-1.5">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m0 3.75h.007v.008H12v-.008zM21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+              </svg>
+              高危剧毒警示 · 严禁采摘触碰与食用！
+            </span>
+            <button onclick="openFirstAidModal()" class="underline text-[11px] text-red-100 hover:text-white shrink-0">中毒急救</button>
+          </div>
+        ` : ''}
+
+        ${spot.risk === 'caution' ? `
+          <div class="px-4 py-2 bg-amber-100 border-b border-amber-400/50 text-amber-950 text-xs font-bold flex items-center gap-1.5 shrink-0">
+            <svg class="w-4 h-4 text-amber-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z"/>
+            </svg>
+            <span>慎食提醒 · 须严格辨识并按规范处理，谨防中毒或过敏</span>
+          </div>
+        ` : ''}
+
+        <div class="p-4 overflow-y-auto custom-scroll space-y-3 select-text">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                <span class="px-2 py-0.5 rounded-md border text-[11px] font-semibold ${catInfo.badgeClass}">${catInfo.label}</span>
+                <span class="px-2 py-0.5 rounded-md border text-[11px] font-semibold ${riskInfo.badgeClass}">${riskInfo.label}</span>
+                ${spot.observeOnly || urbanAlert ? `<span class="px-2 py-0.5 rounded-md bg-slateink-800 text-white text-[10px] font-semibold">仅限自然观察</span>` : ''}
+                ${isUserSpot ? `<span class="px-2 py-0.5 rounded-md bg-forest-700 text-white text-[10px] font-semibold">我的上报</span>` : ''}
+              </div>
+              <h3 class="text-lg font-bold text-slateink-900 leading-snug">${escapeHtml(spot.name)}</h3>
+            </div>
+            <button onclick="closeSpotDetail()" class="p-1.5 rounded-xl hover:bg-forest-100 text-slateink-700 transition shrink-0" aria-label="关闭详情卡片">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+          </div>
+
+          <!-- 现场照片或矢量物种生境卡片 -->
+          ${spot.photo ? `
+            <div class="rounded-xl overflow-hidden border border-forest-500/15 bg-ivory-100">
+              <img src="${spot.photo}" alt="${escapeHtml(spot.name)} 现场照片" class="w-full max-h-48 object-cover" />
+              <div class="px-3 py-1 bg-ivory-100 text-[10px] text-slateink-700 flex justify-between">
+                <span>用户现场实拍（Canvas 本地压缩存储）</span>
+                <span>${escapeHtml(spot.createdAt || '')}</span>
+              </div>
+            </div>
+          ` : `
+            <div class="rounded-xl border border-forest-500/15 bg-ivory-100/80 p-3 flex items-center gap-3">
+              <div class="w-20 h-20 shrink-0">${renderSpeciesSVG(linkedGuide ? linkedGuide.svgType : (spot.category === 'plant' ? 'allium' : 'chanterelle'), spot.risk)}</div>
+              <div class="text-xs text-slateink-700 space-y-1 min-w-0">
+                <div class="font-bold text-forest-800">${escapeHtml(spot.district)} · ${escapeHtml(spot.location)}</div>
+                <div class="text-[11px] leading-relaxed line-clamp-3">${escapeHtml(spot.habitatDesc || '京郊典型自然观察点位，暂未上传现场照片。')}</div>
+              </div>
+            </div>
+          `}
+
+          <!-- 核心信息网格 -->
+          <div class="rounded-xl bg-white/90 border border-forest-500/12 p-3 space-y-2 text-xs">
+            <div class="flex items-start justify-between gap-2">
+              <span class="text-slateink-700 shrink-0">所在位置</span>
+              <span class="font-semibold text-slateink-900 text-right">${escapeHtml(spot.district)} · ${escapeHtml(spot.location)}</span>
+            </div>
+            <div class="flex items-start justify-between gap-2">
+              <span class="text-slateink-700 shrink-0">参考坐标</span>
+              <div class="text-right">
+                <span class="font-mono font-semibold text-slateink-900 tabular-nums">${coordText}</span>
+                ${spot.isBlurred ? `<div class="mt-0.5 inline-block px-1.5 py-0.5 rounded bg-forest-50 border border-forest-500/25 text-forest-800 text-[10px] font-semibold">±500m 隐私保护区域</div>` : ''}
+              </div>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-slateink-700 shrink-0">发现月份</span>
+              <span class="font-semibold text-forest-800">${spot.month} 月 · ${getSeasonLabel(spot.month)}</span>
+            </div>
+            <div class="flex items-start justify-between gap-2">
+              <span class="text-slateink-700 shrink-0">典型生境</span>
+              <div class="flex flex-wrap justify-end gap-1">
+                ${(spot.habitats && spot.habitats.length ? spot.habitats : ['林缘草地']).map((h) => `<span class="px-2 py-0.5 rounded-md bg-ivory-100 border border-forest-500/15 text-forest-900 text-[11px]">${escapeHtml(h)}</span>`).join('')}
+              </div>
+            </div>
+          </div>
+
+          <!-- 生境与观察备注 -->
+          <div class="space-y-2 text-xs">
+            ${spot.habitatDesc ? `
+              <div>
+                <div class="text-[11px] font-bold text-forest-800 mb-0.5">生境描述</div>
+                <p class="text-slateink-800 leading-relaxed">${escapeHtml(spot.habitatDesc)}</p>
+              </div>
+            ` : ''}
+            <div>
+              <div class="text-[11px] font-bold text-forest-800 mb-0.5">现场备注</div>
+              <p class="text-slateink-800 leading-relaxed">${escapeHtml(spot.notes || '暂无额外备注')}</p>
+            </div>
+          </div>
+
+          <!-- 底部操作按钮 -->
+          <div class="pt-2 border-t border-forest-500/15 flex flex-wrap items-center gap-2">
+            <button onclick="copyCoordinates('${coordText}')"
+              class="flex-1 px-3 py-2 rounded-xl bg-white hover:bg-forest-50 border border-forest-500/25 text-forest-800 text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 011.927-.184"/>
+              </svg>
+              复制坐标
+            </button>
+            <button onclick="openGuideDrawer('${linkedGuide ? linkedGuide.id : ''}')"
+              class="flex-1 px-3 py-2 rounded-xl bg-forest-700 hover:bg-forest-800 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25"/>
+              </svg>
+              查看图鉴
+            </button>
+            ${isUserSpot ? `
+              <button onclick="deleteUserSpot('${spot.id}')" class="w-full px-3 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 border border-red-300 text-red-700 text-[11px] font-semibold transition">
+                删除我上报的此条记录
+              </button>
+            ` : ''}
+          </div>
+        </div>
+      `;
+
+      const card = document.getElementById('spotDetailCard');
+      card.innerHTML = html;
+      card.classList.remove('hidden');
+    }
+
+    function closeSpotDetail() {
+      state.selectedSpotId = null;
+      document.getElementById('spotDetailCard').classList.add('hidden');
+    }
+
+    function deleteUserSpot(spotId) {
+      if (!confirm('确认删除这条您自行上报的观察点位吗？')) return;
+      state.userSpots = state.userSpots.filter((s) => s.id !== spotId);
+      saveUserSpots();
+      closeSpotDetail();
+      refreshMapAndUI();
+      showToast('已删除该条本地记录', 'info');
+    }
+
+    async function copyCoordinates(coordText) {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(coordText);
+        } else {
+          const ta = document.createElement('textarea');
+          ta.value = coordText;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+        }
+        showToast(`坐标已复制：${coordText}`, 'success');
+      } catch (e) {
+        showToast(`请手动复制坐标：${coordText}`, 'info');
+      }
+    }
+
+    function openSpotListDrawer(subsetIds = null) {
+      const drawer = document.getElementById('spotListDrawer');
+      drawer.classList.remove('hidden');
+      let spots = getFilteredSpots();
+      if (Array.isArray(subsetIds) && subsetIds.length > 0) {
+        spots = getAllSpots().filter((s) => subsetIds.includes(s.id));
+        document.getElementById('spotListSub').textContent = `当前聚合簇内共 ${spots.length} 处观察点位`;
+      } else {
+        document.getElementById('spotListSub').textContent = `当前筛选命中 ${spots.length} 处北京自然观察点位`;
+      }
+      renderSpotListItems(spots);
+    }
+
+    function closeSpotListDrawer() {
+      document.getElementById('spotListDrawer').classList.add('hidden');
+    }
+
+    function renderSpotListItems(spots) {
+      const body = document.getElementById('spotListBody');
+      if (!spots.length) {
+        body.innerHTML = `
+          <div class="text-center py-12 text-xs text-slateink-700 space-y-2">
+            <p class="font-semibold text-sm text-slateink-800">当前筛选条件下暂无点位</p>
+            <p>可放宽区县、季节或生境条件，或点击右上角“+ 上报点位”贡献新发现。</p>
+            <button onclick="resetAllFilters(); closeSpotListDrawer();" class="mt-2 px-3.5 py-1.5 rounded-xl bg-forest-700 text-white font-semibold">重置筛选</button>
+          </div>
+        `;
+        return;
+      }
+
+      body.innerHTML = spots.map((spot) => {
+        const riskInfo = RISK_META[spot.risk] || RISK_META.edible;
+        const catInfo = CATEGORY_META[spot.category] || CATEGORY_META.mushroom;
+        const urban = isUrbanComplianceSpot(spot);
+        return `
+          <button onclick="closeSpotListDrawer(); openSpotDetail('${spot.id}', true);"
+            class="w-full text-left rounded-2xl bg-white hover:bg-forest-50/70 border ${spot.risk === 'toxic' ? 'border-red-400/50' : 'border-forest-500/15'} p-3.5 transition shadow-sm">
+            <div class="flex items-start justify-between gap-2">
+              <div class="font-bold text-sm text-slateink-900">${escapeHtml(spot.name)}</div>
+              <span class="px-2 py-0.5 rounded-md border text-[10px] font-semibold shrink-0 ${riskInfo.badgeClass}">${riskInfo.short}</span>
+            </div>
+            <div class="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-slateink-700">
+              <span class="font-semibold text-forest-800">${escapeHtml(spot.district)} · ${escapeHtml(spot.location)}</span>
+              <span>· ${spot.month}月</span>
+              <span class="px-1.5 py-0.2 rounded border text-[10px] ${catInfo.badgeClass}">${catInfo.label}</span>
+              ${urban ? `<span class="px-1.5 py-0.2 rounded bg-amber-100 text-amber-900 font-semibold text-[10px]">城区禁采</span>` : ''}
+            </div>
+            <p class="mt-1.5 text-[11px] text-slateink-700 line-clamp-2 leading-relaxed">${escapeHtml(spot.notes || spot.habitatDesc || '')}</p>
+          </button>
+        `;
+      }).join('');
+    }
+
+    /* =========================================================================
+       十二、北京野生菌与野菜图鉴模块（与地图双向联动）
+       ========================================================================= */
+    function openGuideDrawer(highlightSpeciesId = '') {
+      const drawer = document.getElementById('guideDrawer');
+      drawer.classList.remove('hidden');
+
+      if (highlightSpeciesId) {
+        state.guideFilters.category = 'all';
+        state.guideFilters.risk = 'all';
+        document.getElementById('guideSearchInput').value = '';
+        updateGuideFilterButtons();
+      }
+      renderGuideList(highlightSpeciesId);
+
+      if (highlightSpeciesId) {
+        setTimeout(() => {
+          const targetEl = document.getElementById(`guide-card-${highlightSpeciesId}`);
+          if (targetEl) {
+            targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            targetEl.classList.add('ring-2', 'ring-forest-600');
+            setTimeout(() => targetEl.classList.remove('ring-2', 'ring-forest-600'), 2200);
+          }
+        }, 80);
+      }
+    }
+
+    function closeGuideDrawer() {
+      document.getElementById('guideDrawer').classList.add('hidden');
+    }
+
+    function setGuideCategory(cat) {
+      state.guideFilters.category = cat;
+      updateGuideFilterButtons();
+      renderGuideList();
+    }
+
+    function setGuideRisk(risk) {
+      state.guideFilters.risk = risk;
+      updateGuideFilterButtons();
+      renderGuideList();
+    }
+
+    function updateGuideFilterButtons() {
+      document.querySelectorAll('.guide-cat-btn').forEach((btn) => {
+        const active = btn.dataset.gcat === state.guideFilters.category;
+        btn.className = active
+          ? 'guide-cat-btn px-2.5 py-1 rounded-lg bg-forest-700 text-white transition'
+          : 'guide-cat-btn px-2.5 py-1 rounded-lg text-slateink-700 hover:text-forest-800 transition';
+      });
+      document.querySelectorAll('.guide-risk-btn').forEach((btn) => {
+        const active = btn.dataset.grisk === state.guideFilters.risk;
+        const r = btn.dataset.grisk;
+        if (active) {
+          const bg =
+            r === 'edible' ? 'bg-emerald-700 text-white' :
+            r === 'caution' ? 'bg-amber-600 text-white' :
+            r === 'toxic' ? 'bg-red-600 text-white' :
+            'bg-forest-700 text-white';
+          btn.className = `guide-risk-btn px-2.5 py-1 rounded-lg font-medium transition ${bg}`;
+        } else {
+          const cls =
+            r === 'edible' ? 'bg-white border border-emerald-600/25 text-emerald-800' :
+            r === 'caution' ? 'bg-white border border-amber-500/30 text-amber-800' :
+            r === 'toxic' ? 'bg-white border border-red-600/30 text-red-700' :
+            'bg-white border border-forest-500/20 text-slateink-800';
+          btn.className = `guide-risk-btn px-2.5 py-1 rounded-lg font-medium transition ${cls}`;
+        }
+      });
+    }
+
+    function renderGuideList() {
+      const container = document.getElementById('guideListContainer');
+      const kw = (document.getElementById('guideSearchInput').value || '').trim().toLowerCase();
+      const gf = state.guideFilters;
+
+      const list = GUIDE_SPECIES.filter((g) => {
+        if (gf.category !== 'all' && g.category !== gf.category) return false;
+        if (gf.risk !== 'all' && g.risk !== gf.risk) return false;
+        if (kw) {
+          const blob = [
+            g.name,
+            g.aliases,
+            g.regions,
+            g.months,
+            Object.values(g.features).join(' '),
+            g.lookalike.name,
+            g.lookalike.diff
+          ].join(' ').toLowerCase();
+          if (!blob.includes(kw)) return false;
+        }
+        return true;
+      });
+
+      document.getElementById('guideTotalBadge').textContent = `${list.length} / ${GUIDE_SPECIES.length} 种`;
+
+      if (!list.length) {
+        container.innerHTML = `<div class="text-center py-12 text-xs text-slateink-700">未找到匹配的图鉴物种，请尝试更换筛选或关键词。</div>`;
+        return;
+      }
+
+      const allSpots = getAllSpots();
+      container.innerHTML = list.map((g) => {
+        const riskInfo = RISK_META[g.risk];
+        const catInfo = CATEGORY_META[g.category];
+        const matchingCount = allSpots.filter((s) => spotMatchesGuideSpecies(s, g.id)).length;
+        const featureRows = Object.entries(g.features).map(([k, v]) => `
+          <div class="grid grid-cols-[96px_1fr] gap-2 py-1.5 border-b border-forest-500/10 last:border-b-0 text-xs">
+            <span class="font-bold text-forest-800">${escapeHtml(k)}</span>
+            <span class="text-slateink-800 leading-relaxed">${escapeHtml(v)}</span>
+          </div>
+        `).join('');
+
+        return `
+          <article id="guide-card-${g.id}" class="rounded-2xl bg-white border ${g.risk === 'toxic' ? 'border-red-500/45' : (g.risk === 'caution' ? 'border-amber-500/45' : 'border-forest-500/15')} overflow-hidden shadow-sm transition select-text">
+            ${g.risk === 'toxic' ? `
+              <div class="px-4 py-2 bg-red-600 text-white text-xs font-bold flex items-center justify-between gap-2">
+                <span>⚠ 剧毒警示物种 · 切勿采摘食用，严防致命风险！</span>
+                <button onclick="openFirstAidModal()" class="underline text-[11px] text-red-100 hover:text-white shrink-0">急救指南</button>
+              </div>
+            ` : ''}
+            ${g.risk === 'caution' ? `
+              <div class="px-4 py-2 bg-amber-500 text-white text-xs font-bold">
+                ⚠ 慎食物种 · 存在特殊处理要求或禁忌（如禁酒/须彻底熟透）
+              </div>
+            ` : ''}
+
+            <div class="p-4 space-y-3.5">
+              <!-- 基础信息头部 -->
+              <div class="flex flex-col sm:flex-row gap-3.5">
+                <div class="w-full sm:w-28 h-28 shrink-0">${renderSpeciesSVG(g.svgType, g.risk)}</div>
+                <div class="flex-1 min-w-0 space-y-1.5">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="px-2 py-0.5 rounded-md border text-[11px] font-semibold ${catInfo.badgeClass}">${g.category === 'mushroom' ? '野生菌' : '野菜 / 植物'}</span>
+                    <span class="px-2 py-0.5 rounded-md border text-[11px] font-semibold ${riskInfo.badgeClass}">${riskInfo.label}</span>
+                  </div>
+                  <h3 class="text-base font-bold text-slateink-900">${escapeHtml(g.name)}</h3>
+                  <div class="text-[11px] text-slateink-700"><span class="font-semibold">俗称：</span>${escapeHtml(g.aliases)}</div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-1 pt-0.5 text-[11px] text-slateink-800">
+                    <div><span class="font-semibold text-forest-800">北京高发区：</span>${escapeHtml(g.regions)}</div>
+                    <div><span class="font-semibold text-forest-800">高发月份：</span>${escapeHtml(g.months)}</div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 核心分辨要点 -->
+              <div class="rounded-xl bg-ivory-100/90 border border-forest-500/12 px-3.5 py-2">
+                <div class="text-[11px] font-bold text-forest-700 uppercase tracking-wide mb-1">核心形态分辨要点</div>
+                ${featureRows}
+              </div>
+
+              <!-- 易混淆毒物对比（高亮警示块） -->
+              <div class="rounded-xl ${g.risk === 'toxic' ? 'bg-red-50 border-red-400/50' : 'bg-amber-50 border-amber-400/55'} border p-3 text-xs leading-relaxed">
+                <div class="font-bold ${g.risk === 'toxic' ? 'text-red-800' : 'text-amber-950'} flex items-center gap-1.5 mb-1">
+                  <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/>
+                  </svg>
+                  <span>易混淆毒物对比：${escapeHtml(g.lookalike.name)}</span>
+                </div>
+                <p class="${g.risk === 'toxic' ? 'text-red-900' : 'text-amber-950/90'}">${escapeHtml(g.lookalike.diff)}</p>
+              </div>
+
+              <!-- 图鉴联动地图 -->
+              <div class="flex items-center justify-between gap-2 pt-0.5">
+                <span class="text-[11px] text-slateink-700">当前地图收录点位：<strong class="text-forest-800 tabular-nums">${matchingCount}</strong> 处</span>
+                <button onclick="viewSpeciesOnMap('${g.id}')"
+                  class="px-3.5 py-1.5 rounded-xl bg-forest-700 hover:bg-forest-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z"/>
+                  </svg>
+                  在地图上查看分布
+                </button>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function viewSpeciesOnMap(speciesId) {
+      const g = GUIDE_SPECIES.find((item) => item.id === speciesId);
+      if (!g) return;
+      closeGuideDrawer();
+
+      // 重置冲突筛选并锁定图鉴联动物种
+      state.filters = {
+        category: g.category,
+        district: 'all',
+        keyword: '',
+        risk: 'all',
+        season: 'all',
+        habitat: 'all',
+        guideSpeciesId: g.id,
+        guideSpeciesName: g.name
+      };
+      document.getElementById('districtSelect').value = 'all';
+      document.getElementById('searchInput').value = '';
+      document.getElementById('clearSearchBtn').classList.add('hidden');
+      document.getElementById('habitatSelect').value = 'all';
+      setCategory(g.category);
+      setRiskFilter('all');
+      setSeasonFilter('all');
+
+      const matched = getFilteredSpots();
+      if (matched.length === 1) {
+        openSpotDetail(matched[0].id, true);
+        showToast(`已定位「${g.name}」的 1 处记录点位`, 'success');
+      } else if (matched.length > 1) {
+        closeSpotDetail();
+        const avgLat = matched.reduce((sum, s) => sum + s.lat, 0) / matched.length;
+        const avgLng = matched.reduce((sum, s) => sum + s.lng, 0) / matched.length;
+        flyToLatLng(avgLat, avgLng, 9.5, 700);
+        showToast(`已在地图筛选出「${g.name}」共 ${matched.length} 处分布点位`, 'success');
+      } else {
+        closeSpotDetail();
+        flyToLatLng(DEFAULT_VIEW.lat, DEFAULT_VIEW.lng, DEFAULT_VIEW.zoom, 600);
+        showToast(`地图暂未收录「${g.name}」上报点位，您可参考高发区探索或点击“+ 上报点位”补充`, 'info');
+      }
+    }
+
+    /* =========================================================================
+       十三、用户上报点位流程（地图选点 + 城区联动 + 照片压缩 + 坐标偏移）
+       ========================================================================= */
+    function populateReportPresets() {
+      const cat = document.querySelector('input[name="repCategory"]:checked').value;
+      const select = document.getElementById('repGuidePreset');
+      const items = GUIDE_SPECIES.filter((g) => g.category === cat);
+      select.innerHTML = `<option value="">-- 可选：一键填充物种与安全等级 --</option>` +
+        items.map((g) => `<option value="${g.id}">${g.name}（${RISK_META[g.risk].short}）</option>`).join('');
+    }
+
+    function startReportFlow() {
+      closeSpotDetail();
+      closeGuideDrawer();
+      state.isPickingLocation = true;
+      document.body.classList.add('picking-cursor');
+      document.getElementById('pickingBanner').classList.remove('hidden');
+
+      // 默认拾取当前地图中心点
+      let centerLat = DEFAULT_VIEW.lat;
+      let centerLng = DEFAULT_VIEW.lng;
+      if (state.mapReady && tmap && typeof tmap.getCenter === 'function') {
+        const c = tmap.getCenter();
+        centerLat = typeof c.getLat === 'function' ? c.getLat() : c.lat;
+        centerLng = typeof c.getLng === 'function' ? c.getLng() : c.lng;
+      }
+      setPickedLocation(centerLat, centerLng);
+      populateReportPresets();
+      checkUrbanReportWarning();
+      showReportModal();
+    }
+
+    function setPickedLocation(lat, lng) {
+      const fLat = Number(Number(lat).toFixed(6));
+      const fLng = Number(Number(lng).toFixed(6));
+      state.pickedLatLng = { lat: fLat, lng: fLng };
+      document.getElementById('repLat').value = fLat;
+      document.getElementById('repLng').value = fLng;
+      document.getElementById('pickingBannerCoords').textContent = `${fLat.toFixed(4)}, ${fLng.toFixed(4)}`;
+
+      if (state.mapReady && pickerMarkerLayer) {
+        pickerMarkerLayer.setGeometries([
+          {
+            id: 'active-picker',
+            styleId: 'picker',
+            position: new TMap.LatLng(fLat, fLng)
+          }
+        ]);
+      }
+    }
+
+    function showReportModal() {
+      document.getElementById('reportModal').classList.remove('hidden');
+    }
+
+    function minimizeReportModal() {
+      document.getElementById('reportModal').classList.add('hidden');
+      showToast('点击地图任意位置即可重新拾取坐标', 'info');
+    }
+
+    function cancelReportFlow() {
+      state.isPickingLocation = false;
+      document.body.classList.remove('picking-cursor');
+      document.getElementById('pickingBanner').classList.add('hidden');
+      document.getElementById('reportModal').classList.add('hidden');
+      if (state.mapReady && pickerMarkerLayer) {
+        pickerMarkerLayer.setGeometries([]);
+      }
+    }
+
+    function onReportCategoryChange() {
+      populateReportPresets();
+    }
+
+    function onReportPresetChange(guideId) {
+      const g = GUIDE_SPECIES.find((item) => item.id === guideId);
+      if (!g) return;
+      document.getElementById('repSpeciesName').value = g.name;
+      document.getElementById('repRisk').value = g.risk;
+    }
+
+    function checkUrbanReportWarning() {
+      const district = document.getElementById('repDistrict').value;
+      const loc = (document.getElementById('repLocation').value || '').trim();
+      const parkChecked = document.getElementById('repIsUrbanPark').checked;
+      const isUrbanLike =
+        district === '朝阳区' ||
+        parkChecked ||
+        (district === '海淀区' && /公园|绿地|草坪|奥森|圆明园|颐和园|玉渊潭|海淀公园/.test(loc));
+
+      document.getElementById('urbanAutoAlert').classList.toggle('hidden', !isUrbanLike);
+    }
+
+    async function handlePhotoUpload(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      if (!file.type.startsWith('image/')) {
+        showToast('请选择有效的图片文件（JPG / PNG / WebP）', 'error');
+        event.target.value = '';
+        return;
+      }
+
+      const infoEl = document.getElementById('photoCompressInfo');
+      infoEl.textContent = '正在通过 Canvas 压缩图片...';
+      try {
+        const res = await compressImageToBase64(file, 600, 0.7);
+        state.uploadedPhotoBase64 = res.dataUrl;
+        document.getElementById('photoPreviewImg').src = res.dataUrl;
+        document.getElementById('photoPreviewWrap').classList.remove('hidden');
+        const origKB = Math.max(1, Math.round(file.size / 1024));
+        const compKB = Math.max(1, Math.round(res.approxBytes / 1024));
+        infoEl.textContent = `已压缩：${res.width}×${res.height}px（${origKB}KB → 约 ${compKB}KB）`;
+      } catch (err) {
+        infoEl.textContent = '图片压缩失败，请重新选择';
+        showToast(err.message || '图片处理失败', 'error');
+      }
+    }
+
+    function clearUploadedPhoto() {
+      state.uploadedPhotoBase64 = '';
+      document.getElementById('repPhotoInput').value = '';
+      document.getElementById('photoPreviewWrap').classList.add('hidden');
+      document.getElementById('photoCompressInfo').textContent = '支持 JPG/PNG/WebP，本地压缩存储';
+    }
+
+    function submitReportForm(event) {
+      event.preventDefault();
+      if (!document.getElementById('repComplianceAck').checked) {
+        showToast('请先勾选底部的自然观察与合规声明', 'error');
+        return;
+      }
+
+      const rawLat = parseFloat(document.getElementById('repLat').value);
+      const rawLng = parseFloat(document.getElementById('repLng').value);
+      if (Number.isNaN(rawLat) || Number.isNaN(rawLng)) {
+        showToast('请输入或在地图上拾取有效经纬度坐标', 'error');
+        return;
+      }
+
+      const category = document.querySelector('input[name="repCategory"]:checked').value;
+      const name = document.getElementById('repSpeciesName').value.trim();
+      const district = document.getElementById('repDistrict').value;
+      const location = document.getElementById('repLocation').value.trim();
+      const risk = document.getElementById('repRisk').value;
+      const month = Number(document.getElementById('repMonth').value);
+      const notes = document.getElementById('repNotes').value.trim();
+      const blurCoords = document.getElementById('repBlurCoords').checked;
+      const parkChecked = document.getElementById('repIsUrbanPark').checked;
+      const presetId = document.getElementById('repGuidePreset').value || '';
+
+      const habitats = Array.from(document.querySelectorAll('input[name="repHabitat"]:checked')).map((el) => el.value);
+      const isUrbanPark =
+        district === '朝阳区' ||
+        parkChecked ||
+        (district === '海淀区' && /公园|绿地|草坪|河道/.test(location));
+
+      const finalCoords = blurCoords ? applyPrivacyOffset(rawLat, rawLng) : {
+        lat: Number(rawLat.toFixed(6)),
+        lng: Number(rawLng.toFixed(6))
+      };
+
+      const matchedGuide = presetId || (GUIDE_SPECIES.find((g) => name.includes(g.name.split('（')[0])) || {}).id || '';
+      const today = new Date();
+      const dateStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+
+      const newSpot = {
+        id: `user-spot-${Date.now()}`,
+        name,
+        guideId: matchedGuide,
+        category,
+        risk,
+        district,
+        location,
+        lat: finalCoords.lat,
+        lng: finalCoords.lng,
+        isBlurred: blurCoords,
+        isUrbanPark,
+        observeOnly: isUrbanPark || risk === 'toxic',
+        month,
+        habitats: habitats.length ? habitats : (isUrbanPark ? ['公园草坪与河道'] : ['白桦杂木林']),
+        habitatDesc: `${district}${location}，由用户实地观察记录。`,
+        notes: notes || (isUrbanPark ? '城区自然观察记录，严禁采挖食用。' : '用户现场观察记录。'),
+        photo: state.uploadedPhotoBase64 || '',
+        keywords: `${name} ${district} ${location} ${habitats.join(' ')}`,
+        createdAt: dateStr
+      };
+
+      state.userSpots.unshift(newSpot);
+      if (!saveUserSpots()) {
+        state.userSpots.shift();
+        return;
+      }
+
+      // 重置表单并关闭选点
+      document.getElementById('reportForm').reset();
+      document.getElementById('repBlurCoords').checked = true;
+      clearUploadedPhoto();
+      cancelReportFlow();
+
+      // 重置冲突筛选确保新点位可见
+      resetAllFilters();
+      openSpotDetail(newSpot.id, true);
+      showToast(
+        blurCoords
+          ? '上报成功！坐标已自动随机偏移约 ±500 米保护隐私'
+          : '上报成功！新观察点位已保存至本地浏览器',
+        'success'
+      );
+    }
+
+    /* =========================================================================
+       十四、免责声明、进山/公园须知、中毒急救与通用工具
+       ========================================================================= */
+    function initDisclaimerGate() {
+      try {
+        if (sessionStorage.getItem(DISCLAIMER_SESSION_KEY) === '1') return;
+      } catch (e) {}
+      document.getElementById('disclaimerModal').classList.remove('hidden');
+    }
+
+    function toggleDisclaimerBtn() {
+      const checked = document.getElementById('disclaimerCheck').checked;
+      document.getElementById('disclaimerConfirmBtn').disabled = !checked;
+    }
+
+    function acceptDisclaimer() {
+      try {
+        sessionStorage.setItem(DISCLAIMER_SESSION_KEY, '1');
+      } catch (e) {}
+      document.getElementById('disclaimerModal').classList.add('hidden');
+      showToast('欢迎使用京郊寻菌识草！请始终牢记安全观察准则', 'info');
+    }
+
+    function openSafetyModal() {
+      document.getElementById('safetyModal').classList.remove('hidden');
+    }
+
+    function closeSafetyModal() {
+      document.getElementById('safetyModal').classList.add('hidden');
+    }
+
+    function openFirstAidModal() {
+      document.getElementById('firstAidModal').classList.remove('hidden');
+    }
+
+    function closeFirstAidModal() {
+      document.getElementById('firstAidModal').classList.add('hidden');
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const styleMap = {
+        success: 'bg-forest-800 text-white border-emerald-400/40',
+        error: 'bg-red-700 text-white border-red-300/40',
+        info: 'bg-slateink-900/92 text-ivory-50 border-white/15'
+      };
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto px-4 py-2 rounded-xl border text-xs font-medium shadow-xl animate-fade-up ${styleMap[type] || styleMap.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => toast.remove(), 260);
+      }, 3000);
+    }
+
+    /* =========================================================================
+       十五、启动入口与键盘快捷键
+       ========================================================================= */
+    window.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      // 强制免责声明弹窗不允许按 Esc 跳过
+      if (!document.getElementById('disclaimerModal').classList.contains('hidden')) return;
+      closeFirstAidModal();
+      closeSafetyModal();
+      closeGuideDrawer();
+      closeSpotListDrawer();
+      closeSpotDetail();
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      state.userSpots = loadUserSpots();
+      populateReportPresets();
+      refreshMapAndUI();
+      initDisclaimerGate();
+      initTencentMap();
+
+      // 移动端默认收起图例，留出更大地图视野
+      if (window.innerWidth < 640) {
+        toggleLegend();
+      }
+    });
+  </script>
+</body>
+</html>
